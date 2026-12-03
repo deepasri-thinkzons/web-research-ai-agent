@@ -5,6 +5,9 @@ import streamlit as st
 
 from agents.research_agent import build_research_graph
 
+report_style = "Combined"  # Default reporting style
+from database.supabase_client import save_research_record, get_research_history
+
 
 # --------------------------------------------------
 # PAGE CONFIGURATION
@@ -12,11 +15,116 @@ from agents.research_agent import build_research_graph
 
 st.set_page_config(
     page_title="Web Research AI Agent",
-    page_icon="🔎",
     layout="wide"
 )
 
 
+
+
+# KID_FRIENDLY_SPACING
+st.markdown("""
+<style>
+/* Spacious page layout */
+.block-container {
+    padding: 2.5rem 4rem 3.5rem 4rem;
+    max-width: 1500px;
+}
+
+h1 {
+    padding: 0.8rem 0 1rem 0;
+    font-weight: 750;
+}
+
+h2 {
+    padding: 1.2rem 0 0.8rem 0;
+}
+
+h3 {
+    padding: 0.9rem 0 0.7rem 0;
+}
+
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    padding: 2rem !important;
+    border-radius: 18px;
+}
+
+textarea, input {
+    padding: 16px !important;
+    border-radius: 12px !important;
+}
+
+.stButton > button,
+.stFormSubmitButton > button {
+    padding: 0.85rem 1.5rem;
+    min-height: 3.2rem;
+    border-radius: 12px;
+    font-weight: 650;
+}
+
+div[data-baseweb="select"] > div {
+    min-height: 3.1rem;
+    border-radius: 12px;
+}
+
+div[data-testid="stExpander"] {
+    border-radius: 14px;
+    margin: 0.8rem 0 1rem 0;
+}
+
+div[data-testid="stVerticalBlock"] {
+    gap: 1.2rem;
+}
+
+[data-testid="stForm"] {
+    padding: 1.5rem;
+    border-radius: 16px;
+}
+
+/* ChatGPT-style report typography */
+[data-testid="stMarkdownContainer"] {
+    line-height: 1.75;
+}
+
+[data-testid="stMarkdownContainer"] p {
+    margin-bottom: 1.1rem;
+    line-height: 1.75;
+}
+
+[data-testid="stMarkdownContainer"] h1,
+[data-testid="stMarkdownContainer"] h2,
+[data-testid="stMarkdownContainer"] h3 {
+    margin-top: 1.5rem;
+    margin-bottom: 0.8rem;
+    line-height: 1.35;
+}
+
+[data-testid="stMarkdownContainer"] ul,
+[data-testid="stMarkdownContainer"] ol {
+    padding-left: 1.6rem;
+    margin: 0.5rem 0 1.2rem 0;
+}
+
+[data-testid="stMarkdownContainer"] li {
+    margin-bottom: 0.45rem;
+    line-height: 1.7;
+}
+
+@media (max-width: 768px) {
+    .block-container {
+        padding: 1.5rem 1rem 2.5rem 1rem;
+    }
+
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        padding: 1.25rem !important;
+    }
+
+    [data-testid="stForm"] {
+        padding: 1rem;
+    }
+}
+
+</style>
+""", unsafe_allow_html=True)
 # --------------------------------------------------
 # KID-FRIENDLY WORKFLOW DESIGN
 # --------------------------------------------------
@@ -55,7 +163,7 @@ def render_workflow(placeholder, statuses, state=None, decision=None, reason="")
 # MAIN PAGE
 # --------------------------------------------------
 
-st.title("🔎 Web Research AI Agent")
+st.title("Web Research AI Agent")
 
 st.caption(
     "Your AI research assistant uses Tavily, LangGraph, "
@@ -63,7 +171,7 @@ st.caption(
 )
 
 st.markdown(
-    "### 🚀 Let's start a research adventure!"
+    "### Let's start a research adventure!"
 )
 
 
@@ -73,7 +181,7 @@ st.markdown(
 
 with st.container(border=True):
 
-    st.subheader("💡 What would you like to discover?")
+    st.subheader("What would you like to discover?")
 
     with st.form("research_form"):
 
@@ -85,6 +193,32 @@ with st.container(border=True):
             ),
             height=100
         )
+
+        report_style = st.selectbox(
+            "Choose your reporting style",
+            options=[
+                "Detailed",
+                "Conclusive",
+                "Analytical",
+                "Combined"
+            ],
+            index=3,
+            help=(
+                "Detailed: In-depth explanation and examples. "
+                "Conclusive: Short answer and final takeaway. "
+                "Analytical: Critical examination and comparisons. "
+                "Combined: Detailed explanation, analysis and conclusion."
+            )
+        )
+
+        style_descriptions = {
+            "Detailed": "In-depth explanation, findings and examples",
+            "Conclusive": "Short, direct answer and final takeaway",
+            "Analytical": "Critical analysis, comparisons and evidence",
+            "Combined": "Detailed explanation + analysis + conclusion"
+        }
+
+        st.caption(style_descriptions[report_style])
 
         button_col, progress_col = st.columns([1, 2])
 
@@ -146,13 +280,15 @@ if submitted:
 
             graph = build_research_graph(
                 tavily_api_key=tavily_key,
-                model_name=model
+                model_name=model,
+                report_style=report_style
             )
 
             state = {
                 "query": query.strip(),
                 "search_query": query.strip(),
-                "attempt": 0
+                "attempt": 0,
+                "report_style": report_style
             }
 
             statuses = {
@@ -179,7 +315,7 @@ if submitted:
             )
 
             progress_area.info(
-                "🚀 Your AI research adventure has started!"
+                "Your AI research adventure has started!"
             )
 
             with st.spinner(
@@ -202,7 +338,7 @@ if submitted:
                             progress_slot.progress(20, text="Web search completed")
 
                             progress_area.info(
-                                "🌍 Tavily found web information. "
+                                "Tavily found web information. "
                                 "Gemma is checking the results now."
                             )
 
@@ -232,7 +368,7 @@ if submitted:
                                 statuses["search"] = "retry"
 
                                 progress_area.warning(
-                                    "🔄 Gemma wants better evidence. "
+                                    "Gemma wants better evidence. "
                                     "LangGraph is returning to Tavily "
                                     "with an improved question."
                                 )
@@ -245,14 +381,14 @@ if submitted:
                                 if decision:
 
                                     progress_area.success(
-                                        "✅ Gemma found relevant evidence. "
+                                        "Gemma found relevant evidence. "
                                         "Moving to report writing."
                                     )
 
                                 else:
 
                                     progress_area.warning(
-                                        "⚠️ Moving to report writing "
+                                        "Moving to report writing "
                                         "with the available evidence. "
                                         "The report should disclose "
                                         "any information gaps."
@@ -270,17 +406,17 @@ if submitted:
 
                             progress_area.info(
                                 "Research highlights are ready. "
-                                "Gemma is now preparing your detailed report."
+                                "Gemma is preparing your selected report style."
                             )
 
                         elif node_name == "synthesize_report":
 
                             statuses["synthesis"] = "done"
                             statuses["response"] = "active"
-                            progress_slot.progress(85, text="Writing detailed report")
+                            progress_slot.progress(85, text=f"Writing {report_style} report")
 
                             progress_area.success(
-                                "✍️ Gemma has completed the report!"
+                                "Gemma has completed the report!"
                             )
 
                         render_workflow(
@@ -303,6 +439,7 @@ if submitted:
             )
 
             st.session_state["research_query"] = query.strip()
+            st.session_state["research_report_style"] = report_style
 
             st.session_state["research_report"] = state.get(
                 "report",
@@ -319,8 +456,25 @@ if submitted:
                 []
             )
 
+            # SAVE COMPLETED RESEARCH TO SUPABASE
+            try:
+                save_research_record(
+                    query=query.strip(),
+                    report=state.get("report", ""),
+                    highlights=state.get("research_highlights", []),
+                    sources=state.get("sources", [])
+                )
+
+                st.success("Research saved to Supabase history.")
+
+            except Exception as database_error:
+                st.warning(
+                    "Research completed, but Supabase could not save "
+                    "the record: " + str(database_error)
+                )
+
             progress_area.success(
-                "🏆 Research mission completed successfully!"
+                "Research mission completed successfully!"
             )
 
         except requests.exceptions.ConnectionError:
@@ -354,6 +508,87 @@ if submitted:
             )
 
 
+
+
+# --------------------------------------------------
+# RESEARCH HISTORY - SUPABASE
+# --------------------------------------------------
+
+st.divider()
+st.subheader("Research History")
+st.caption("Previously completed research queries and reports.")
+
+try:
+    history_records = get_research_history(limit=30)
+
+    if not history_records:
+        st.info("No previous research records found.")
+
+    else:
+        st.caption(
+            "Showing the latest "
+            + str(len(history_records))
+            + " research records."
+        )
+
+        for record in history_records:
+
+            history_query = record.get("query", "Untitled research")
+            history_date = record.get("created_at", "")
+            record_id = record.get("id", history_query)
+
+            with st.expander(
+                str(history_query) + " | " + str(history_date)
+            ):
+
+                st.markdown("**Research Question**")
+                st.write(history_query)
+
+                highlights = record.get("highlights") or []
+
+                if isinstance(highlights, list) and highlights:
+                    st.markdown("**Research Highlights**")
+
+                    for index, highlight in enumerate(highlights, 1):
+                        st.markdown(
+                            f"**{index}.** {highlight}"
+                        )
+
+                history_report = record.get("report", "")
+
+                if history_report:
+                    st.markdown("**Research Report**")
+                    st.markdown(history_report)
+
+                    st.download_button(
+                        "Download Previous Report",
+                        data=history_report,
+                        file_name="research_history_report.md",
+                        mime="text/markdown",
+                        key="history_download_" + str(record_id)
+                    )
+
+                history_sources = record.get("sources") or []
+
+                if history_sources:
+                    st.markdown("**Retrieved Sources**")
+
+                    for index, source in enumerate(history_sources, 1):
+                        title = source.get("title", "Untitled")
+                        url = source.get("url", "")
+
+                        if url:
+                            st.markdown(
+                                f"{index}. [{title}]({url})"
+                            )
+
+except Exception as history_error:
+    st.warning(
+        "Unable to load Supabase research history: "
+        + str(history_error)
+    )
+
+
 # --------------------------------------------------
 # FINAL REPORT
 # --------------------------------------------------
@@ -362,11 +597,16 @@ if st.session_state.get("research_report"):
 
     st.divider()
 
-    st.subheader("📄 Your Research Report")
+    st.subheader("Your Research Report")
 
     st.caption(
         "Research topic: "
         + st.session_state["research_query"]
+    )
+
+    st.caption(
+        "Reporting style: "
+        + st.session_state.get("research_report_style", "Combined")
     )
 
     report = st.session_state["research_report"]
@@ -374,33 +614,8 @@ if st.session_state.get("research_report"):
     st.markdown(report)
 
     st.download_button(
-        "⬇️ Download Research Report",
+        "Download Research Report",
         data=report,
         file_name="web_research_report.md",
         mime="text/markdown"
     )
-
-    st.divider()
-
-    st.subheader("🌐 Retrieved Sources")
-
-    sources = st.session_state.get(
-        "research_sources",
-        []
-    )
-
-    for index, source in enumerate(sources, 1):
-
-        with st.container(border=True):
-
-            st.markdown(
-                f"**[{index}] "
-                f"{source.get('title', 'Untitled')}**"
-            )
-
-            if source.get("url"):
-
-                st.markdown(
-                    f"[Open source]({source['url']})"
-                )
-

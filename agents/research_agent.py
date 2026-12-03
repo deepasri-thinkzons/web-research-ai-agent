@@ -22,6 +22,7 @@ class ResearchState(TypedDict, total=False):
     relevance_reason: str
     refined_query: str
     research_highlights: list
+    report_style: str
     report: str
     status: str
 
@@ -71,7 +72,7 @@ def extract_domains(results):
     return domains
 
 
-def build_research_graph(tavily_api_key, model_name="gemma3:1b"):
+def build_research_graph(tavily_api_key, model_name="gemma3:1b", report_style="Combined"):
 
     # NODE 1: Search the web using Tavily
     def web_search_node(state):
@@ -250,10 +251,9 @@ Return valid JSON only:
 
         context = "\n\n".join(
             [
-                f"[{i}] {item.get('title', 'Untitled')}\n"
-                f"URL: {item.get('url', '')}\n"
+                f"Source information: {item.get('title', 'Untitled')}\n"
                 f"Content: {item.get('content', '')}"
-                for i, item in enumerate(results, 1)
+                for item in results
             ]
         )
 
@@ -270,37 +270,82 @@ Return valid JSON only:
                 "search attempts. Clearly disclose this limitation."
             )
 
+        style_instructions = {
+            "Detailed": (
+                "Create a comprehensive report. Explain the background, "
+                "important concepts, findings, practical applications, "
+                "examples and limitations. Use clear headings and sufficient explanation."
+            ),
+            "Conclusive": (
+                "Create a concise report. Focus on directly answering "
+                "the research question, the most important findings, "
+                "the final conclusion and essential recommendations. "
+                "Avoid unnecessary background and repetition."
+            ),
+            "Analytical": (
+                "Create a critical analytical report. Examine the evidence, "
+                "compare findings or viewpoints, identify patterns, strengths, "
+                "weaknesses, implications and information gaps. "
+                "Distinguish evidence from interpretation."
+            ),
+            "Combined": (
+                "Combine detailed explanation with critical analysis. "
+                "Include the background, major findings, comparisons, "
+                "practical applications, limitations and a clear conclusion."
+            )
+        }
+
+        selected_style = state.get("report_style", report_style)
+        if selected_style not in style_instructions:
+            selected_style = "Combined"
+
+        style_instruction = style_instructions[selected_style]
+
         prompt = f"""
-Research question: {query}
+Research question:
+{query}
+
+Selected reporting style:
+{selected_style}
+
+Style instructions:
+{style_instruction}
 
 Retrieved web evidence:
 {context}
 
-Research highlights generated from the evidence:
+Research highlights:
 {highlight_context}
 
 {evidence_note}
 
-Create a well-structured research report containing:
-1. Executive Summary
-2. Introduction
-3. Main Findings and Analysis
-4. Practical Applications or Examples
-5. Key Takeaways
-6. Limitations and Information Gaps
-7. References
+Write a natural, ChatGPT-style research response in Markdown. Do not use citations or add a references section.
 
-7. References
+STRUCTURE AND ALIGNMENT:
 
-- List all actual web sources used in the report.
-- Use numbered references: [1], [2], [3], etc.
-- Include the article or study title, author (if available),
-  publication year (if available), website or journal name,
-  and original URL.
-- Match reference numbers with citations used throughout the report.
-- Never create fictional studies, authors, publication details,
-  URLs, or placeholder references.
-- If author or publication date is unavailable, omit it.
+- Start with a meaningful title.
+- Answer the research question directly in the opening.
+- Use relevant headings and subheadings based on the topic.
+- Explain ideas through clear, connected paragraphs.
+- Use bullet points for important findings.
+- Use numbered lists for processes or sequences.
+- Use comparison tables only when genuinely useful.
+- Highlight important terms and findings in bold.
+- Maintain a logical flow between topics.
+- Adapt the report length and depth to the selected style.
+- Avoid repetitive content and unnecessary headings.
+- Do not force a fixed numbered report structure.
+- Do not include inline citations, citation numbers or footnotes.
+- Do not generate a References, Sources or Bibliography section.
+- Do not include source URLs in the report.
+- Present the explanation as a smooth, self-contained answer.
+- Never invent facts or statistics.
+- Clearly explain uncertainty and information gaps.
+
+The result must read like a well-organized ChatGPT answer,
+not a rigid academic report template.
+
+Return clean Markdown text.
 """
 
         report = ask_ollama(
