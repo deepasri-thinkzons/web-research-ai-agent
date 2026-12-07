@@ -1,13 +1,15 @@
-﻿import streamlit as st
+import streamlit as st
 from supabase import create_client
+
+from utils.config import get_secret
 
 
 @st.cache_resource
 def get_supabase_client():
     """Create and reuse the Supabase client."""
 
-    supabase_url = st.secrets["SUPABASE_URL"]
-    supabase_key = st.secrets["SUPABASE_PUBLISHABLE_KEY"]
+    supabase_url = get_secret("SUPABASE_URL")
+    supabase_key = get_secret("SUPABASE_PUBLISHABLE_KEY")
 
     return create_client(supabase_url, supabase_key)
 

@@ -1,14 +1,33 @@
 import json
-import requests
+import os
+import re
 from typing import TypedDict
 from urllib.parse import urlparse
 
+import httpx
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_google_genai.chat_models import (
+    ChatGoogleGenerativeAIError,
+    GoogleAPIError,
+    GoogleAuthenticationError,
+    GoogleInvalidRequestError,
+    GoogleModelNotFoundError,
+    GooglePermissionDeniedError,
+    GoogleRateLimitError,
+)
 from langgraph.graph import StateGraph, START, END
 from tools.web_search import search_web
 
 
-OLLAMA_URL = "http://localhost:11434/api/chat"
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 MAX_SEARCH_ATTEMPTS = 3
+GEMINI_TIMEOUT_SECONDS = 60.0
+GEMINI_MAX_RETRIES = 2
+
+
+class GeminiServiceError(RuntimeError):
+    """User-friendly error raised when a Gemini API call fails."""
 
 
 class ResearchState(TypedDict, total=False):
@@ -27,32 +46,112 @@ class ResearchState(TypedDict, total=False):
     status: str
 
 
-def ask_ollama(prompt, system_prompt, model_name, json_mode=False):
-    payload = {
-        "model": model_name,
-        "stream": False,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": prompt}
-        ],
-        "options": {"temperature": 0.2}
+def _extract_text_content(content) -> str:
+    """Normalize a LangChain AIMessage content payload into a plain string."""
+    if content is None:
+        return ""
+
+    if isinstance(content, str):
+        return content.strip()
+
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict):
+                item_type = item.get("type")
+                if item_type == "thinking":
+                    continue
+                if "text" in item and item["text"]:
+                    parts.append(str(item["text"]))
+        return "\n".join(parts).strip()
+
+    return str(content).strip()
+
+
+def _strip_json_fences(raw_text: str) -> str:
+    """Remove optional markdown code fences around JSON output."""
+    cleaned = raw_text.strip()
+    fence_match = re.match(r"^```(?:json)?\s*\n?(.*?)\n?```$", cleaned, flags=re.DOTALL | re.IGNORECASE)
+    if fence_match:
+        return fence_match.group(1).strip()
+    return cleaned
+
+
+def ask_gemini(
+    prompt: str,
+    system_prompt: str,
+    google_api_key: str,
+    model_name: str = DEFAULT_GEMINI_MODEL,
+    json_mode: bool = False,
+) -> str:
+    """Invoke Google Gemini via ChatGoogleGenerativeAI and return normalized text."""
+    api_key = (google_api_key or "").strip()
+    if not api_key:
+        raise GeminiServiceError("GOOGLE_API_KEY is missing or empty.")
+
+    target_model = (model_name or DEFAULT_GEMINI_MODEL).strip()
+    llm_kwargs = {
+        "model": target_model,
+        "google_api_key": api_key,
+        "temperature": 0.2,
+        "timeout": GEMINI_TIMEOUT_SECONDS,
+        "max_retries": GEMINI_MAX_RETRIES,
     }
+    if json_mode:
+        llm_kwargs["response_mime_type"] = "application/json"
+
+    llm = ChatGoogleGenerativeAI(
+    model="gemini-3.5-flash-lite",
+    google_api_key=google_api_key,
+)
+    messages = [
+        SystemMessage(content=system_prompt),
+        HumanMessage(content=prompt),
+    ]
+
+    try:
+        response = llm.invoke(messages)
+    except (GoogleAuthenticationError, GooglePermissionDeniedError) as error:
+        raise GeminiServiceError(
+            "Gemini API authentication failed. Please check your GOOGLE_API_KEY."
+        ) from error
+    except GoogleRateLimitError as error:
+        raise GeminiServiceError(
+            "Gemini API quota or rate limit exceeded. Please wait a moment and try again."
+        ) from error
+    except GoogleModelNotFoundError as error:
+        raise GeminiServiceError(
+            f"Gemini model '{target_model}' was not found or is unavailable."
+        ) from error
+    except GoogleInvalidRequestError as error:
+        raise GeminiServiceError(
+            f"Gemini rejected the request: {error}"
+        ) from error
+    except GoogleAPIError as error:
+        raise GeminiServiceError(
+            "Gemini service encountered a temporary server error. Please try again shortly."
+        ) from error
+    except ChatGoogleGenerativeAIError as error:
+        raise GeminiServiceError(f"Gemini API error: {error}") from error
+    except (TimeoutError, httpx.TimeoutException) as error:
+        raise GeminiServiceError(
+            "Gemini API request timed out. Please try again."
+        ) from error
+    except (httpx.HTTPError, OSError) as error:
+        raise GeminiServiceError(
+            f"Network error while contacting Gemini API: {error}"
+        ) from error
+
+    content = _extract_text_content(getattr(response, "content", None))
+    if not content:
+        raise GeminiServiceError("Gemini returned an empty response.")
 
     if json_mode:
-        payload["format"] = "json"
+        return _strip_json_fences(content)
 
-    response = requests.post(
-        OLLAMA_URL,
-        json=payload,
-        timeout=300
-    )
-    response.raise_for_status()
-
-    content = response.json().get("message", {}).get("content", "")
-    if not content.strip():
-        raise RuntimeError("Ollama returned an empty response.")
-
-    return content.strip()
+    return content
 
 
 def extract_domains(results):
@@ -72,7 +171,19 @@ def extract_domains(results):
     return domains
 
 
-def build_research_graph(tavily_api_key, model_name="gemma3:1b", report_style="Combined"):
+def build_research_graph(
+    tavily_api_key,
+    google_api_key=None,
+    model_name=DEFAULT_GEMINI_MODEL,
+    report_style="Combined",
+):
+    resolved_google_key = (google_api_key or os.getenv("GOOGLE_API_KEY") or "").strip()
+    if not resolved_google_key:
+        raise GeminiServiceError("GOOGLE_API_KEY is missing or empty.")
+
+    resolved_tavily_key = (tavily_api_key or "").strip()
+    if not resolved_tavily_key:
+        raise ValueError("TAVILY_API_KEY is missing or empty.")
 
     # NODE 1: Search the web using Tavily
     def web_search_node(state):
@@ -81,7 +192,7 @@ def build_research_graph(tavily_api_key, model_name="gemma3:1b", report_style="C
 
         results = search_web(
             search_query,
-            tavily_api_key,
+            resolved_tavily_key,
             max_results=5
         )
 
@@ -105,7 +216,7 @@ def build_research_graph(tavily_api_key, model_name="gemma3:1b", report_style="C
             "status": "Search completed"
         }
 
-    # NODE 2: Ask Ollama whether the search results are relevant
+    # NODE 2: Ask Gemini whether the search results are relevant
     def relevance_node(state):
         query = state["query"]
 
@@ -137,12 +248,13 @@ refined_query: a better Tavily search query if the results are
 not relevant; otherwise an empty string.
 """
 
-        raw = ask_ollama(
+        raw = ask_gemini(
             prompt,
             "You are a strict research relevance evaluator. "
             "Judge the evidence, not just matching keywords. "
             "Return valid JSON only.",
-            model_name,
+            google_api_key=resolved_google_key,
+            model_name=model_name,
             json_mode=True
         )
 
@@ -212,12 +324,13 @@ Return valid JSON only:
 {{"highlights": ["Point 1", "Point 2", "Point 3", "Point 4", "Point 5"]}}
 """
 
-        raw = ask_ollama(
+        raw = ask_gemini(
             prompt,
             "You are a research analyst. Extract five accurate, "
             "question-specific findings from the supplied evidence. "
             "Return valid JSON only.",
-            model_name,
+            google_api_key=resolved_google_key,
+            model_name=model_name,
             json_mode=True
         )
 
@@ -225,10 +338,10 @@ Return valid JSON only:
             data = json.loads(raw)
             highlights = data.get("highlights", [])
         except (json.JSONDecodeError, TypeError, ValueError):
-            raise RuntimeError("Gemma could not generate valid research highlights.")
+            raise GeminiServiceError("Gemini could not generate valid research highlights.")
 
         if not isinstance(highlights, list) or len(highlights) != 5:
-            raise RuntimeError("Gemma must return exactly five research highlights.")
+            raise GeminiServiceError("Gemini must return exactly five research highlights.")
 
         highlights = [
             str(item).strip()
@@ -237,14 +350,14 @@ Return valid JSON only:
         ]
 
         if len(highlights) != 5:
-            raise RuntimeError("Five valid research highlights were not returned.")
+            raise GeminiServiceError("Five valid research highlights were not returned.")
 
         return {
             "research_highlights": highlights,
             "status": "Research highlights generated"
         }
 
-    # NODE 3: Generate the research report using Ollama
+    # NODE 4: Generate the research report using Gemini
     def synthesis_node(state):
         query = state["query"]
         results = state.get("search_results", [])
@@ -348,12 +461,13 @@ not a rigid academic report template.
 Return clean Markdown text.
 """
 
-        report = ask_ollama(
+        report = ask_gemini(
             prompt,
             "You are a professional web research analyst. "
             "Write clear, accurate, evidence-based reports. "
             "Distinguish facts from uncertainty.",
-            model_name
+            google_api_key=resolved_google_key,
+            model_name=model_name
         )
 
         return {

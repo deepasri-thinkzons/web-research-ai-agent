@@ -1,5 +1,6 @@
-﻿streamlit>=1.40,<2.0
+streamlit>=1.40,<2.0
 supabase>=2.15,<3.0
-langgraph
-langchain-openai
-tavily-python
+langgraph>=1.0,<2.0
+langchain-core>=1.8.5,<2.0
+langchain-google-genai>=4.5,<5.0
+tavily-python>=0.5

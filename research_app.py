@@ -1,12 +1,14 @@
-import html
-import json
-import requests
 import streamlit as st
 
-from agents.research_agent import build_research_graph
+from agents.research_agent import (
+    DEFAULT_GEMINI_MODEL,
+    GeminiServiceError,
+    build_research_graph,
+)
+from database.supabase_client import save_research_record, get_research_history
+from utils.config import MissingSecretError, get_missing_secrets, get_secret
 
 report_style = "Combined"  # Default reporting style
-from database.supabase_client import save_research_record, get_research_history
 
 
 # --------------------------------------------------
@@ -136,7 +138,7 @@ div[data-testid="stVerticalBlock"] {
 
 
 def render_workflow(placeholder, statuses, state=None, decision=None, reason=""):
-    """Display five real research findings after Gemma generates them."""
+    """Display five real research findings after Gemini generates them."""
 
     state = state or {}
 
@@ -167,7 +169,7 @@ st.title("Web Research AI Agent")
 
 st.caption(
     "Your AI research assistant uses Tavily, LangGraph, "
-    "Ollama and Gemma to explore a topic and create a report."
+    "and Google Gemini to explore a topic and create a report."
 )
 
 st.markdown(
@@ -226,7 +228,7 @@ with st.container(border=True):
             submitted = st.form_submit_button(
                 "Start AI Research",
                 type="primary",
-                use_container_width=True
+                width="stretch"
             )
 
         with progress_col:
@@ -273,13 +275,22 @@ if submitted:
     else:
 
         try:
+            missing_keys = get_missing_secrets(("TAVILY_API_KEY", "GOOGLE_API_KEY"))
+            if missing_keys:
+                raise MissingSecretError(
+                    "Missing required API key(s): "
+                    + ", ".join(missing_keys)
+                    + ". Add them to .streamlit/secrets.toml (or Streamlit Community Cloud Secrets)."
+                )
 
-            tavily_key = st.secrets["TAVILY_API_KEY"]
+            tavily_key = get_secret("TAVILY_API_KEY")
+            google_key = get_secret("GOOGLE_API_KEY")
 
-            model = "gemma3:1b"
+            model = DEFAULT_GEMINI_MODEL
 
             graph = build_research_graph(
                 tavily_api_key=tavily_key,
+                google_api_key=google_key,
                 model_name=model,
                 report_style=report_style
             )
@@ -339,7 +350,7 @@ if submitted:
 
                             progress_area.info(
                                 "Tavily found web information. "
-                                "Gemma is checking the results now."
+                                "Gemini is checking the results now."
                             )
 
                         elif node_name == "relevance_check":
@@ -368,7 +379,7 @@ if submitted:
                                 statuses["search"] = "retry"
 
                                 progress_area.warning(
-                                    "Gemma wants better evidence. "
+                                    "Gemini wants better evidence. "
                                     "LangGraph is returning to Tavily "
                                     "with an improved question."
                                 )
@@ -381,7 +392,7 @@ if submitted:
                                 if decision:
 
                                     progress_area.success(
-                                        "Gemma found relevant evidence. "
+                                        "Gemini found relevant evidence. "
                                         "Moving to report writing."
                                     )
 
@@ -406,7 +417,7 @@ if submitted:
 
                             progress_area.info(
                                 "Research highlights are ready. "
-                                "Gemma is preparing your selected report style."
+                                "Gemini is preparing your selected report style."
                             )
 
                         elif node_name == "synthesize_report":
@@ -416,7 +427,7 @@ if submitted:
                             progress_slot.progress(85, text=f"Writing {report_style} report")
 
                             progress_area.success(
-                                "Gemma has completed the report!"
+                                "Gemini has completed the report!"
                             )
 
                         render_workflow(
@@ -477,29 +488,13 @@ if submitted:
                 "Research mission completed successfully!"
             )
 
-        except requests.exceptions.ConnectionError:
+        except MissingSecretError as config_error:
 
-            st.error(
-                "Cannot connect to Ollama. "
-                "Make sure Ollama is running at localhost:11434."
-            )
+            st.error(str(config_error))
 
-        except requests.exceptions.Timeout:
+        except GeminiServiceError as gemini_error:
 
-            st.error(
-                "Ollama request timed out. Please try again."
-            )
-
-        except requests.exceptions.HTTPError as error:
-
-            st.error(f"API request failed: {error}")
-
-        except KeyError:
-
-            st.error(
-                "TAVILY_API_KEY is missing from "
-                ".streamlit/secrets.toml."
-            )
+            st.error(str(gemini_error))
 
         except Exception as error:
 
