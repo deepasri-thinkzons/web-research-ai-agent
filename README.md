@@ -1,176 +1,111 @@
-# Web Research AI Agent
+﻿# Web Research AI Agent
 
-An AI-powered web research application that searches the internet, analyzes retrieved information, extracts key highlights, and generates structured research reports using LangGraph and Google Gemini.
+<p align="center">
+  <strong>AI-powered web research, analysis, and report generation.</strong>
+</p>
 
-The application combines **Tavily Search, LangGraph, Google Gemini (`gemini-2.5-flash`), Streamlit, and Supabase** to automate the research process from query submission to report generation and history storage.
+<p align="center">
+  <a href="https://web-research-ai-agent.streamlit.app/">
+    <strong>Launch Live Application</strong>
+  </a>
+</p>
 
 ---
 
-## 1. Project Overview
+## About the Project
 
-The Web Research AI Agent helps users research topics without manually visiting multiple websites and organizing information.
+Web Research AI Agent is an AI-powered application that searches the web, evaluates relevant information, and generates structured research reports.
 
-Users enter a research query, select a reporting style, and start the research process. The agent searches the web via Tavily, evaluates result relevance (refining the query up to 3 attempts if needed), extracts five concise research highlights, and generates a structured report using Google Gemini (`gemini-2.5-flash`).
-
-Completed research records are stored in Supabase so users can revisit previous queries, highlights, reports, and sources.
+It combines **Tavily, LangGraph, Google Gemini, Streamlit, and Supabase** to automate the research process.
 
 ### Key Features
 
-- Automated web research using the Tavily API.
-- Multi-step agent workflow using LangGraph (`web_search` → `relevance_check` → `generate_highlights` → `synthesize_report`).
-- AI relevance checking, highlight extraction, and report generation using Google Gemini (`gemini-2.5-flash`) via `langchain-google-genai`.
-- Four reporting styles: **Detailed**, **Conclusive**, **Analytical**, and **Combined**.
-- Workflow progress updates displayed in Streamlit.
-- Automatic extraction of five question-specific research highlights.
-- Supabase PostgreSQL integration for saving and browsing the latest 30 research records.
-- Ready for public deployment on **Streamlit Community Cloud** (no local Ollama runtime or OpenAI API required).
+- Web search using Tavily.
+- Multi-step research workflow using LangGraph.
+- AI-powered analysis using Google Gemini.
+- Research reports in different styles.
+- Research highlights and source collection.
+- Supabase database for saving research history.
+- Interactive Streamlit interface.
+- Cloud deployment through Streamlit Community Cloud.
 
 ---
 
-## 2. Technology Stack
-
-| Technology | Purpose |
-|---|---|
-| Python | Main programming language |
-| Streamlit | Web application interface |
-| LangGraph | Research workflow orchestration |
-| LangChain Core & Google GenAI | `ChatGoogleGenerativeAI` integration |
-| Google Gemini (`gemini-2.5-flash`) | Relevance evaluation, highlight extraction, and report generation |
-| Tavily API | Internet search and content retrieval |
-| Supabase | Cloud PostgreSQL database and research history |
-
----
-
-## 3. System Architecture
+## System Architecture
 
 ```mermaid
 flowchart TD
-    A[User] --> B[Streamlit Interface]
-    B --> C[Research Query & Reporting Style]
-    C --> D[LangGraph Workflow]
-
-    D --> E[Tavily Web Search]
-    E --> F[Retrieve Web Content]
-    F --> G[Gemini Relevance Check]
-    G -->|Refine query up to 3 attempts| E
-    G -->|Proceed| H[Gemini Extract 5 Highlights]
-
-    H --> I[Gemini Synthesize Report]
-    I --> J[Display Report & Highlights]
-    J --> K[Save Research Record]
-    K --> L[Supabase Database]
-
-    L --> M[Latest 30 Research History]
-    M --> B
-```
-
-### Architecture Explanation
-
-1. **User Interface – Streamlit ([research_app.py](research_app.py))**
-   - Accepts the research query and reporting style.
-   - Displays workflow progress, five research highlights, and the generated Markdown report with download support.
-   - Displays the latest 30 research records from Supabase.
-2. **Workflow Orchestration – LangGraph ([agents/research_agent.py](agents/research_agent.py))**
-   - Coordinates web search, relevance evaluation (with automatic query refinement), highlight extraction, and report synthesis.
-3. **Web Search – Tavily ([tools/web_search.py](tools/web_search.py))**
-   - Searches the web and returns normalized titles, URLs, snippets, and relevance scores.
-4. **AI Processing – Google Gemini (`gemini-2.5-flash`)**
-   - Uses `ChatGoogleGenerativeAI` with `GOOGLE_API_KEY` to evaluate evidence, extract five highlights in JSON mode, and write the final report.
-5. **Database – Supabase ([database/supabase_client.py](database/supabase_client.py))**
-   - Persists completed research queries, reports, highlights, and sources in `public.research_history`.
-
----
-
-## 4. Reporting Styles
-
-| Reporting Style | Description |
-|---|---|
-| **Detailed** | Comprehensive explanation covering background, concepts, findings, applications, and limitations |
-| **Conclusive** | Concise, direct answer focusing on key findings, final conclusion, and recommendations |
-| **Analytical** | Critical examination comparing viewpoints, patterns, strengths, weaknesses, and information gaps |
-| **Combined** | Combines detailed explanation with critical analysis and a clear conclusion |
-
----
-
-## 5. Project Structure
-
-```text
-web-research-ai-agent/
-│
-├── agents/
-│   └── research_agent.py        # LangGraph workflow and Gemini API integration
-│
-├── database/
-│   ├── __init__.py
-│   └── supabase_client.py       # Supabase persistence and history retrieval
-│
-├── tools/
-│   └── web_search.py            # Tavily search client wrapper
-│
-├── utils/
-│   ├── __init__.py
-│   └── config.py                # Secrets and environment-variable configuration helpers
-│
-├── .streamlit/
-│   └── secrets.toml.example     # Example secrets template
-│
-├── research_app.py              # Main Streamlit application entry point
-├── requirements.txt             # Python package dependencies
-├── .gitignore
-└── README.md
+    A["User"] --> B["Streamlit Interface"]
+    B --> C["LangGraph Research Agent"]
+    C --> D["Tavily Web Search"]
+    D --> E["Relevant Information"]
+    E --> F["Google Gemini Analysis"]
+    F --> G["Research Report"]
+    G --> H["Streamlit Results"]
+    G --> I["Supabase Database"]
+    I --> J["Research History"]
 ```
 
 ---
 
-## 6. Local Setup and Running
+## AI Agent Workflow
 
-### Prerequisites
+The research process is organized into five main stages.
 
-- Python 3.10 or later
-- Git
-- A **Tavily API key** ([https://tavily.com/](https://tavily.com/))
-- A **Google AI Studio API key** ([https://aistudio.google.com/](https://aistudio.google.com/))
-- A **Supabase project** ([https://supabase.com/](https://supabase.com/))
-
-### Step 1: Clone the Repository
-
-```powershell
-git clone -b deploy/gemini-streamlit-cloud https://github.com/deepasri-thinkzons/web-research-ai-agent.git
-cd web-research-ai-agent
+```mermaid
+flowchart TD
+    A["1. User Research Query"] --> B["2. Web Search"]
+    B --> C["3. Relevance Evaluation"]
+    C --> D{"Relevant Results?"}
+    D -->|Yes| E["4. AI Analysis and Synthesis"]
+    D -->|No| B
+    E --> F["5. Report Generation"]
+    F --> G["Display Report and Highlights"]
+    G --> H["Save Research History"]
 ```
 
-### Step 2: Create and Activate a Virtual Environment
+### Workflow Explanation
 
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
+| Stage | Process | Description |
+|---|---|---|
+| 1 | User Query | User enters a research topic. |
+| 2 | Web Search | Tavily searches the web for information. |
+| 3 | Relevance Evaluation | LangGraph workflow evaluates the retrieved information. |
+| 4 | AI Analysis | Gemini analyzes and combines relevant information. |
+| 5 | Report Generation | The application displays the final report and research highlights. |
+
+---
+
+## Database Workflow
+
+Supabase stores previous research queries and their generated results.
+
+```mermaid
+flowchart TD
+    A["Research Completed"] --> B["Prepare Research Record"]
+    B --> C["Supabase Client"]
+    C --> D["Supabase PostgreSQL"]
+    D --> E["research_history Table"]
+    E --> F["Retrieve Recent Records"]
+    F --> G["Display Research History"]
 ```
 
-### Step 3: Install Dependencies
+### Database Table
 
-```powershell
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
+**Table:** `research_history`
 
-### Step 4: Configure Secrets
+| Column | Data Type | Purpose |
+|---|---|---|
+| id | UUID | Unique record identifier |
+| query | TEXT | User research query |
+| report | TEXT | Generated research report |
+| highlights | JSONB | Research highlights |
+| sources | JSONB | Collected research sources |
+| created_at | TIMESTAMPTZ | Record creation time |
 
-Copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and fill in your credentials:
+### SQL Table Setup
 
-```toml
-TAVILY_API_KEY = "YOUR_TAVILY_API_KEY"
-GOOGLE_API_KEY = "YOUR_GOOGLE_API_KEY"
-SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL"
-SUPABASE_PUBLISHABLE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY"
-```
-
-Alternatively, export these same four keys as environment variables (`TAVILY_API_KEY`, `GOOGLE_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`).
-
-**Important:** Never commit `.streamlit/secrets.toml` or expose a Supabase `service_role` key.
-
-### Step 5: Supabase Table Setup
-
-If your Supabase project does not already have `public.research_history`, run the following SQL in the Supabase SQL Editor:
+Run this SQL in your Supabase SQL Editor:
 
 ```sql
 CREATE TABLE IF NOT EXISTS public.research_history (
@@ -181,87 +116,200 @@ CREATE TABLE IF NOT EXISTS public.research_history (
     sources JSONB DEFAULT '[]'::jsonb,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
-
-ALTER TABLE public.research_history ENABLE ROW LEVEL SECURITY;
-
-GRANT SELECT, INSERT ON public.research_history TO anon;
-
-DROP POLICY IF EXISTS "Allow public research history insert"
-ON public.research_history;
-
-CREATE POLICY "Allow public research history insert"
-ON public.research_history
-FOR INSERT
-TO anon
-WITH CHECK (true);
-
-DROP POLICY IF EXISTS "Allow public research history read"
-ON public.research_history;
-
-CREATE POLICY "Allow public research history read"
-ON public.research_history
-FOR SELECT
-TO anon
-USING (true);
 ```
 
-**Security note:** These policies allow anonymous users to read and insert shared research records. Do not store confidential or sensitive queries without adding authentication and row-level ownership policies.
-
-### Step 6: Run Locally
-
-```powershell
-python -m streamlit run research_app.py
-```
-
-Open `http://localhost:8501` in your browser.
+Configure the required Row Level Security policies in Supabase according to your application's access model. Do not expose a service-role key in the frontend or public repository.
 
 ---
 
-## 7. Streamlit Community Cloud Deployment
+## Technology Stack
 
-### Deployment Settings
+| Technology | Purpose |
+|---|---|
+| Python | Main programming language |
+| Streamlit | User interface |
+| LangGraph | AI agent workflow orchestration |
+| Tavily | Web search |
+| Google Gemini | AI analysis and report generation |
+| Supabase | Research history database |
+| Git and GitHub | Version control |
+| Streamlit Community Cloud | Application deployment |
 
-1. Push the `deploy/gemini-streamlit-cloud` branch to GitHub (`deepasri-thinkzons/web-research-ai-agent`).
-2. Sign in to [Streamlit Community Cloud](https://share.streamlit.io/) and click **Create app** (or **Deploy an app**).
-3. Configure the deployment fields:
-   - **Repository:** `deepasri-thinkzons/web-research-ai-agent`
-   - **Branch:** `deploy/gemini-streamlit-cloud`
-   - **Main file path:** `research_app.py`
-4. Open **Advanced settings** → **Secrets** and paste:
+---
+
+## API Configuration
+
+The application uses separate services for web search, AI analysis, and database storage.
+
+```mermaid
+flowchart TD
+    A["Application Configuration"] --> B["Tavily API Key"]
+    A --> C["Google Gemini API Key"]
+    A --> D["Supabase URL"]
+    A --> E["Supabase Publishable Key"]
+    B --> F["Web Search"]
+    C --> G["AI Analysis"]
+    D --> H["Database Connection"]
+    E --> H
+```
+
+### Local Secrets Configuration
+
+Create the file:
+
+`.streamlit/secrets.toml`
+
+Add your own credentials:
 
 ```toml
-TAVILY_API_KEY = "YOUR_TAVILY_API_KEY"
-GOOGLE_API_KEY = "YOUR_GOOGLE_API_KEY"
-SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL"
-SUPABASE_PUBLISHABLE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY"
+TAVILY_API_KEY = "your_tavily_api_key"
+GOOGLE_API_KEY = "your_google_api_key"
+
+SUPABASE_URL = "your_supabase_project_url"
+SUPABASE_PUBLISHABLE_KEY = "your_supabase_publishable_key"
 ```
 
-5. Click **Deploy** and wait for `requirements.txt` installation to complete.
-
-### Post-Deployment Verification Checklist
-
-- Confirm the app loads without missing-secret warnings.
-- Run a sample query and verify Tavily search results, five highlights, and a `gemini-2.5-flash` report appear.
-- Confirm the completed record appears under **Research History** (persisted in Supabase).
+Never upload `secrets.toml` or private API keys to GitHub.
 
 ---
 
-## 8. Error Handling and Troubleshooting
+## Project Structure
 
-| Issue | Possible Solution |
+```text
+web-research-ai-agent/
+│
+├── agents/
+│   └── research_agent.py
+│
+├── database/
+│   └── supabase_client.py
+│
+├── utils/
+│   └── config.py
+│
+├── .streamlit/
+│   └── secrets.toml.example
+│
+├── research_app.py
+├── app.py
+├── requirements.txt
+├── README.md
+└── .gitignore
+```
+
+### Main File Responsibilities
+
+| File | Responsibility |
 |---|---|
-| Missing API key / secret error | Verify `TAVILY_API_KEY`, `GOOGLE_API_KEY`, `SUPABASE_URL`, and `SUPABASE_PUBLISHABLE_KEY` are set in `.streamlit/secrets.toml` (local) or Streamlit Cloud Secrets |
-| Gemini authentication error | Verify `GOOGLE_API_KEY` from Google AI Studio is active and has no typos |
-| Gemini quota / rate limit error | Wait briefly and retry, or check your Google AI Studio quota limits |
-| Tavily search error | Check `TAVILY_API_KEY` and available search credits |
-| Supabase connection or table error | Verify `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and that `public.research_history` exists with RLS policies |
-| Dependency import error | Activate `.venv` and run `pip install -r requirements.txt` |
+| `research_app.py` | Streamlit interface and research execution |
+| `app.py` | Application entry point, if used |
+| `agents/research_agent.py` | LangGraph research workflow and Gemini integration |
+| `database/supabase_client.py` | Save and retrieve research history |
+| `utils/config.py` | Application configuration |
+| `requirements.txt` | Python dependencies |
+| `.streamlit/secrets.toml` | Local API credentials |
 
 ---
 
-## 9. Security Considerations
+## Installation and Local Setup
 
-- Store credentials in `.streamlit/secrets.toml` locally or Streamlit Cloud Secrets in production.
-- Keep `.streamlit/secrets.toml` and `.env` excluded in `.gitignore`.
-- Never expose Supabase `service_role` keys in client code or secrets templates.
-- Treat Supabase research history as shared public data while using anonymous RLS policies.
+### 1. Clone the Repository
+
+```powershell
+git clone https://github.com/deepasri-thinkzons/web-research-ai-agent.git
+
+cd web-research-ai-agent
+```
+
+### 2. Create Virtual Environment
+
+```powershell
+python -m venv .venv
+
+.\.venv\Scripts\Activate.ps1
+```
+
+### 3. Install Dependencies
+
+```powershell
+python -m pip install --upgrade pip
+
+pip install -r requirements.txt
+```
+
+### 4. Configure API Credentials
+
+Create `.streamlit/secrets.toml` and add the required credentials.
+
+### 5. Run the Application
+
+```powershell
+streamlit run research_app.py
+```
+
+Open the local URL displayed in the terminal.
+
+---
+
+## Deployment Workflow
+
+The application is deployed using GitHub and Streamlit Community Cloud.
+
+```mermaid
+flowchart TD
+    A["Local Development"] --> B["Git Commit"]
+    B --> C["Push to GitHub"]
+    C --> D["Streamlit Community Cloud"]
+    D --> E["Install Requirements"]
+    E --> F["Load Cloud Secrets"]
+    F --> G["Deploy Application"]
+    G --> H["Live Web Application"]
+```
+
+### Live Application
+
+[https://web-research-ai-agent.streamlit.app/](https://web-research-ai-agent.streamlit.app/)
+
+For deployment, configure the repository, deployment branch, main file path (`research_app.py`), and application secrets in Streamlit Community Cloud.
+
+---
+
+## Development Workflow
+
+```powershell
+git status
+
+git add .
+
+git commit -m "Update research agent"
+
+git push origin integration/gemini-api
+```
+
+Use the appropriate feature or deployment branch for your changes.
+
+---
+
+## Future Improvements
+
+- Advanced research quality evaluation.
+- Export reports to PDF and DOCX.
+- Improved source verification.
+- Research report sharing.
+- More report customization options.
+- Enhanced research history management.
+
+---
+
+## Project Summary
+
+**Tavily searches. LangGraph coordinates. Gemini analyzes. Supabase remembers. Streamlit presents.**
+
+The goal is to make web research easier through an organized, multi-step AI agent workflow.
+
+---
+
+<p align="center">
+  <strong>Web Research AI Agent</strong><br>
+  Built with Python, LangGraph, Gemini, Tavily, Streamlit, and Supabase.
+</p>
