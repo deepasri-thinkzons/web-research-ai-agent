@@ -1,6 +1,21 @@
-﻿import 'dart:convert';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
+class HistoryPageData {
+  final List<dynamic> items;
+  final int limit;
+  final int offset;
+  final int total;
+
+  const HistoryPageData({
+    required this.items,
+    required this.limit,
+    required this.offset,
+    required this.total,
+  });
+}
 
 class ApiService {
   static String get baseUrl {
@@ -19,10 +34,7 @@ class ApiService {
     final response = await http.post(
       Uri.parse('$baseUrl/research/'),
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'query': query,
-        'report_style': reportStyle,
-      }),
+      body: jsonEncode({'query': query, 'report_style': reportStyle}),
     );
 
     if (response.statusCode != 200) {
@@ -32,9 +44,12 @@ class ApiService {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
-  static Future<List<dynamic>> getHistory() async {
+  static Future<HistoryPageData> getHistory({
+    int limit = 5,
+    int offset = 0,
+  }) async {
     final response = await http.get(
-      Uri.parse('$baseUrl/history/?limit=10&offset=0'),
+      Uri.parse('$baseUrl/history/?limit=$limit&offset=$offset'),
     );
 
     if (response.statusCode != 200) {
@@ -42,6 +57,14 @@ class ApiService {
     }
 
     final data = jsonDecode(response.body);
-    return data['items'] as List<dynamic>;
+    if (data is Map && data['items'] is List) {
+      return HistoryPageData(
+        items: (data['items'] as List).cast<dynamic>(),
+        limit: (data['limit'] as num?)?.toInt() ?? limit,
+        offset: (data['offset'] as num?)?.toInt() ?? offset,
+        total: (data['total'] as num?)?.toInt() ?? 0,
+      );
+    }
+    throw const FormatException('History response did not contain items.');
   }
 }
