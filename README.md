@@ -16,7 +16,7 @@
 
 Web Research AI Agent is an AI-powered application that searches the web, evaluates relevant information, and generates structured research reports.
 
-It combines **Tavily, LangGraph, Google Gemini, Streamlit, and Supabase** to automate the research process.
+It combines **Tavily, LangGraph, Google Gemini, Flutter, FastAPI, and Supabase** to automate the research process.
 
 ### Key Features
 
@@ -26,6 +26,10 @@ It combines **Tavily, LangGraph, Google Gemini, Streamlit, and Supabase** to aut
 - Research reports in different styles.
 - Research highlights and source collection.
 - Supabase database for saving research history.
+- Responsive Flutter web interface with interactive navigation and cursor effects.
+- Paginated research history with five records per page.
+- Structured Markdown reports with definitions, findings tables, bullet points, workflow diagrams, and conclusions.
+- FastAPI backend for Flutter research and history requests.
 - Interactive Streamlit interface.
 - Cloud deployment through Streamlit Community Cloud.
 
@@ -36,14 +40,15 @@ It combines **Tavily, LangGraph, Google Gemini, Streamlit, and Supabase** to aut
 ```mermaid
 flowchart TD
     A["User"] --> B["Streamlit Interface"]
-    B --> C["LangGraph Research Agent"]
-    C --> D["Tavily Web Search"]
-    D --> E["Relevant Information"]
-    E --> F["Google Gemini Analysis"]
-    F --> G["Research Report"]
-    G --> H["Streamlit Results"]
-    G --> I["Supabase Database"]
-    I --> J["Research History"]
+    B --> C["FastAPI or Streamlit Interface"]
+    C --> D["LangGraph Research Agent"]
+    D --> E["Tavily Web Search"]
+    E --> F["Relevant Information"]
+    F --> G["Google Gemini Analysis"]
+    G --> H["Structured Research Report"]
+    H --> I["Flutter or Streamlit Results"]
+    H --> J["Supabase Database"]
+    J --> K["Paginated Research History"]
 ```
 
 ---
@@ -73,6 +78,27 @@ flowchart TD
 | 3 | Relevance Evaluation | LangGraph workflow evaluates the retrieved information. |
 | 4 | AI Analysis | Gemini analyzes and combines relevant information. |
 | 5 | Report Generation | The application displays the final report and research highlights. |
+
+### Flutter Branch Features
+
+The `feature/flutter-research-ui` branch adds a complete Flutter web experience:
+
+- Bright, responsive landing page with a bold two-column hero.
+- Cursor-following glow and interactive visual elements.
+- Scroll-driven “How it works” workflow.
+- Role-based cards and hover-driven use-case descriptions.
+- Short topic labels with full questions applied to the research input.
+- Five-item history pagination with Previous and Next controls.
+- Functional footer navigation.
+- Structured reports containing:
+  - Executive answer
+  - Key definitions
+  - Findings table
+  - Bulleted findings and limitations
+  - Analysis
+  - Mermaid workflow
+  - Conclusion
+- Bold important phrases and highlighted section headings.
 
 ---
 
@@ -127,6 +153,8 @@ Configure the required Row Level Security policies in Supabase according to your
 | Technology | Purpose |
 |---|---|
 | Python | Main programming language |
+| Flutter | Responsive web interface |
+| FastAPI | Flutter backend API |
 | Streamlit | User interface |
 | LangGraph | AI agent workflow orchestration |
 | Tavily | Web search |
@@ -181,8 +209,19 @@ web-research-ai-agent/
 ├── agents/
 │   └── research_agent.py
 │
+├── api/
+│   ├── main.py
+│   ├── routes/
+│   └── schemas/
+│
 ├── database/
 │   └── supabase_client.py
+│
+├── frontend/
+│   └── flutter_app/
+│       ├── lib/
+│       ├── test/
+│       └── pubspec.yaml
 │
 ├── utils/
 │   └── config.py
@@ -203,7 +242,9 @@ web-research-ai-agent/
 |---|---|
 | `research_app.py` | Streamlit interface and research execution |
 | `app.py` | Application entry point, if used |
+| `api/main.py` | FastAPI application for Flutter requests |
 | `agents/research_agent.py` | LangGraph research workflow and Gemini integration |
+| `frontend/flutter_app/lib/main.dart` | Flutter landing page, history, and report interface |
 | `database/supabase_client.py` | Save and retrieve research history |
 | `utils/config.py` | Application configuration |
 | `requirements.txt` | Python dependencies |
@@ -249,6 +290,22 @@ streamlit run research_app.py
 
 Open the local URL displayed in the terminal.
 
+### Run the Flutter Interface
+
+```powershell
+cd frontend/flutter_app
+
+flutter pub get
+
+flutter run -d chrome
+```
+
+Run the FastAPI backend separately:
+
+```powershell
+uvicorn api.main:app --reload
+```
+
 ---
 
 ## Deployment Workflow
@@ -279,11 +336,11 @@ For deployment, configure the repository, deployment branch, main file path (`re
 ```powershell
 git status
 
-git add .
+git add README.md agents/research_agent.py frontend/flutter_app/lib/main.dart frontend/flutter_app/pubspec.yaml frontend/flutter_app/pubspec.lock frontend/flutter_app/test/widget_test.dart api/routes/history.py
 
-git commit -m "Update research agent"
+git commit -m "Add responsive Flutter research experience"
 
-git push origin integration/gemini-api
+git push origin feature/flutter-research-ui
 ```
 
 Use the appropriate feature or deployment branch for your changes.

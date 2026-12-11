@@ -432,31 +432,46 @@ Research highlights:
 
 {evidence_note}
 
-Write a natural, ChatGPT-style research response in Markdown. Do not use citations or add a references section.
+Write a polished, evidence-based research document in Markdown. Do not use citations or add a references section.
 
 STRUCTURE AND ALIGNMENT:
 
-- Start with a meaningful title.
-- Answer the research question directly in the opening.
-- Use relevant headings and subheadings based on the topic.
-- Explain ideas through clear, connected paragraphs.
-- Use bullet points for important findings.
-- Use numbered lists for processes or sequences.
-- Use comparison tables only when genuinely useful.
-- Highlight important terms and findings in bold.
-- Maintain a logical flow between topics.
+- Start with one meaningful H1 title.
+- Use these H2 sections in this exact order:
+  1. `## Executive Answer`
+  2. `## Key Definitions`
+  3. `## Findings`
+  4. `## Analysis`
+  5. `## Workflow`
+  6. `## Conclusion`
+- In `Executive Answer`, answer the question directly in two short paragraphs.
+- In `Key Definitions`, define the most important domain terms as `- **Term:** definition`.
+- In `Findings`, use a compact Markdown table with columns `Finding`, `Evidence`, and `Implication`.
+- Below the table, use bullet points for the most important findings and limitations.
+- In `Analysis`, explain patterns, comparisons, implications, strengths, weaknesses, and information gaps in connected paragraphs.
+- In `Workflow`, include a Mermaid flowchart that summarizes the process or decision path. Use this exact fenced form:
+  ```mermaid
+  flowchart LR
+    A[Question] --> B[Evidence]
+    B --> C[Analysis]
+    C --> D[Conclusion]
+  ```
+  Adapt the labels to the topic while keeping the diagram concise.
+- In `Conclusion`, give a clear final answer, practical recommendation, and one-sentence limitation.
+- Highlight important terms, findings, and decisions in **bold**.
+- Use numbered lists only for actual sequences or steps.
 - Adapt the report length and depth to the selected style.
 - Avoid repetitive content and unnecessary headings.
 - Do not force a fixed numbered report structure.
 - Do not include inline citations, citation numbers or footnotes.
 - Do not generate a References, Sources or Bibliography section.
 - Do not include source URLs in the report.
-- Present the explanation as a smooth, self-contained answer.
+- Present the explanation as a clean, self-contained document.
 - Never invent facts or statistics.
 - Clearly explain uncertainty and information gaps.
 
-The result must read like a well-organized ChatGPT answer,
-not a rigid academic report template.
+The result must read like a polished document with clear side headings,
+well-spaced sections, tables, bullets, definitions, and a workflow diagram.
 
 Return clean Markdown text.
 """

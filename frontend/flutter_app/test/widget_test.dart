@@ -6,7 +6,7 @@ void main() {
     await tester.pumpWidget(const ResearchAgentApp());
 
     expect(
-      find.text('Ask a big question. Get a clear answer.'),
+      find.text('Turn complex questions into clear answers.'),
       findsOneWidget,
     );
   });
