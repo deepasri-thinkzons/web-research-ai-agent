@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -20,11 +20,11 @@ class HistoryPageData {
 class ApiService {
   static String get baseUrl {
     if (kIsWeb) {
-      return 'http://127.0.0.1:8000';
+      return 'https://web-research-ai-agent-api.onrender.com';
     }
 
     // Android emulator accesses the host computer through this address.
-    return 'http://10.0.2.2:8000';
+    return 'https://web-research-ai-agent-api.onrender.com';
   }
 
   static Future<Map<String, dynamic>> runResearch({
@@ -68,3 +68,4 @@ class ApiService {
     throw const FormatException('History response did not contain items.');
   }
 }
+

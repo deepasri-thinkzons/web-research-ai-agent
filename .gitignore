@@ -5,3 +5,9 @@ __pycache__/
 .streamlit/secrets.toml
 .env
 .DS_Store
+
+# Flutter generated build files
+frontend/flutter_app/build/
+build/
+.dart_tool/
+.packages
