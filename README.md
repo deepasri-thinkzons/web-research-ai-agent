@@ -1,12 +1,14 @@
-﻿# Web Research AI Agent – Flutter UI
+﻿# Web Research AI Agent
 
-An AI-powered web research application with a modern Flutter interface and an intelligent Python-based research backend.
+An AI-powered research app with a Flutter web frontend, a Python/FastAPI backend, and a LangGraph research workflow.
 
-The application allows users to submit research questions, monitor the AI research workflow, explore generated insights, view research reports, and access previous research sessions.
+**Live app:** [GitHub Pages](https://deepasri-thinkzons.github.io/web-research-ai-agent/)
+
+**Backend API:** [Render](https://web-research-ai-agent-api.onrender.com) · [API docs](https://web-research-ai-agent-api.onrender.com/docs) · [Health check](https://web-research-ai-agent-api.onrender.com/health)
 
 ## Project Overview
 
-This branch introduces a dedicated Flutter frontend while preserving the existing Python research agent and its backend architecture.
+This branch deploys the Flutter frontend to GitHub Pages and connects it to the Python API hosted on Render.
 
 **Branch:** `feature/flutter-research-ui`
 
@@ -20,12 +22,8 @@ This branch introduces a dedicated Flutter frontend while preserving the existin
 - Live research workflow and progress visualization.
 - AI-generated research highlights.
 - Structured research reports.
-- Multiple report styles:
-  - Detailed
-  - Conclusive
-  - Analytical
-  - Combined
-- Research history with pagination (10 records per page).
+- Report styles: Detailed, Conclusive, Analytical, Combined, Comparative, and Executive Brief.
+- Paginated research history.
 - Generated short titles for saved research sessions.
 - Supabase-based research history storage.
 - Results and source information display.
@@ -50,7 +48,7 @@ This branch introduces a dedicated Flutter frontend while preserving the existin
 | Backend | Python |
 | AI Workflow | LangGraph |
 | Web Search | Tavily API |
-| AI Model | Existing backend LLM configuration |
+| AI Model | Google Gemini |
 | Database | Supabase |
 | Version Control | Git and GitHub |
 
@@ -111,43 +109,45 @@ The Flutter frontend communicates with the existing Python backend through an AP
 ```text
 web-research-ai-agent/
 │
-├── frontend/
-│   └── flutter_app/
-│       ├── lib/
-│       │   ├── core/
-│       │   ├── models/
-│       │   ├── services/
-│       │   ├── widgets/
-│       │   ├── pages/
-│       │   └── main.dart
-│       │
-│       ├── assets/
-│       ├── test/
-│       ├── web/
-│       ├── pubspec.yaml
-│       └── README.md
-│
+├── api/                  # FastAPI application, routes, and schemas
+├── frontend/flutter_app/ # Flutter web and Android client
 ├── agents/
-│   └── research_agent.py
-│
-├── authentication/
-│
 ├── tools/
-│   └── web_search.py
-│
 ├── utils/
-│   └── config.py
-│
-├── .streamlit/
-│
-├── research_app.py
-├── app.py
 ├── requirements.txt
-├── .gitignore
 └── README.md
 ```
 
-*The Flutter directory structure represents the planned frontend organization; individual files may evolve during implementation.*
+## Deployment
+
+The frontend is served from GitHub Pages and sends API requests to Render:
+
+```text
+Browser → GitHub Pages (Flutter Web)
+       → Render FastAPI (/research/ and /history/)
+       → LangGraph research agent → Tavily + Google Gemini
+       → Supabase research_history table
+```
+
+The GitHub Actions workflow at `.github/workflows/deploy-flutter.yml` builds the Flutter app with the `/web-research-ai-agent/` base path and deploys it whenever `feature/flutter-research-ui` is updated. In GitHub repository **Settings → Pages**, set the deployment source to **GitHub Actions**. The public app is [deepasri-thinkzons.github.io/web-research-ai-agent](https://deepasri-thinkzons.github.io/web-research-ai-agent/).
+
+The Flutter API client targets `https://web-research-ai-agent-api.onrender.com`. To deploy the backend, configure a Render Web Service for this repository:
+
+| Setting | Value |
+|---|---|
+| Build command | `pip install -r requirements.txt` |
+| Start command | `uvicorn api.main:app --host 0.0.0.0 --port $PORT` |
+
+Add these environment variables in Render's service settings. Keep credentials out of the frontend and source control.
+
+| Variable | Used for |
+|---|---|
+| `TAVILY_API_KEY` | Web search |
+| `GOOGLE_API_KEY` | Gemini research and report generation |
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_PUBLISHABLE_KEY` | Supabase API access |
+
+The Supabase project must have a `research_history` table with fields compatible with the API's writes (`query`, `report`, `highlights`, `sources`) and a `created_at` field for sorting history. Visit the Render API's [`/health`](https://web-research-ai-agent-api.onrender.com/health) endpoint to check service availability or [`/docs`](https://web-research-ai-agent-api.onrender.com/docs) for the interactive API schema.
 
 ## Prerequisites
 
@@ -215,36 +215,35 @@ The generated web application will be available inside:
 build/web/
 ```
 
-## Backend Integration
+## API
 
-The Flutter frontend is designed to communicate with the existing Python research backend.
+- `POST /research/` accepts `query` (3–1000 characters) and an optional `report_style`. Supported styles: `Detailed`, `Conclusive`, `Analytical`, `Combined`, `Comparative`, and `Executive Brief`; the default is `Combined`.
+- `GET /history/?limit=5&offset=0` returns a page of saved research records.
+- `GET /health` reports API health.
 
-The backend remains responsible for:
-
-- Research workflow execution.
-- LangGraph orchestration.
-- Tavily search integration.
-- AI relevance evaluation.
-- Research highlights generation.
-- Report generation.
-- Supabase research history operations.
-
-The Flutter frontend handles presentation, navigation, user interactions, and displaying backend results.
-
-**Important:** The API endpoints and request/response models must match the actual Python API implementation before connecting the frontend.
+The research response includes the report, highlights, sources, status, and a `history_saved` flag. If Supabase history saving fails, the research result is still returned and `history_saved` is `false`.
 
 ## Supabase Integration
 
-Supabase is used for research history and query persistence.
+Supabase persists completed research in the `research_history` table. The API retrieves records in descending `created_at` order, with pagination (`limit` 1–50 and non-negative `offset`).
 
-Planned functionality:
+## Local Development
 
-- Store research queries.
-- Store generated research results.
-- Retrieve previous research sessions.
-- Display history with 10 records per page.
-- Generate short titles for saved sessions.
-- Open previous research results.
+Install backend dependencies from the repository root with `python -m pip install -r requirements.txt`. Set the four Render environment variables above in your local shell, then start the API:
+
+```powershell
+python -m uvicorn api.main:app --reload
+```
+
+The API will be available at `http://127.0.0.1:8000`. In another terminal, run the Flutter app:
+
+```powershell
+cd frontend/flutter_app
+flutter pub get
+flutter run -d chrome
+```
+
+The committed Flutter API client points to the Render service. For local API integration, temporarily change `ApiService.baseUrl` in `lib/services/api_service.dart` to `http://127.0.0.1:8000`; restore the Render URL before publishing.
 
 ## Development Guidelines
 
@@ -305,7 +304,7 @@ Future development can focus on:
 
 **Repository:** https://github.com/deepasri-thinkzons/web-research-ai-agent
 
-**Branch:** `feature/flutter-research-ui`
+**Deployment branch:** `feature/flutter-research-ui`
 
 **Frontend:** Flutter and Dart
 
