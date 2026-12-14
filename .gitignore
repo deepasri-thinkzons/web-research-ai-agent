@@ -11,3 +11,9 @@ frontend/flutter_app/build/
 build/
 .dart_tool/
 .packages
+
+# Flutter generated files
+.dart_tool/
+.packages
+build/
+frontend/flutter_app/build/
