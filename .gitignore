@@ -17,3 +17,23 @@ build/
 .packages
 build/
 frontend/flutter_app/build/
+
+# Flutter generated web build files
+/build/
+/frontend/flutter_app/build/
+/.dart_tool/
+/.packages
+
+# Root-level Flutter web build output
+/assets/
+/canvaskit/
+/icons/
+/favicon.png
+/flutter.js
+/flutter.js.map
+/flutter_bootstrap.js
+/flutter_service_worker.js
+/index.html
+/main.dart.js
+/manifest.json
+/version.json
