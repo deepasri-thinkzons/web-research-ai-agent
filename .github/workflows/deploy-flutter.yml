@@ -66,7 +66,15 @@ jobs:
 
       - name: Build Flutter Web
         working-directory: frontend/flutter_app
-        run: flutter build web --release --no-wasm-dry-run --base-href=/web-research-ai-agent/ --dart-define-from-file="$RUNNER_TEMP/dart_defines.json"
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          flutter build web --release --no-wasm-dry-run --base-href "/web-research-ai-agent/" --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+      - name: Verify Web Build
+        run: |
+          test -f frontend/flutter_app/build/web/index.html
+          echo "Researchly web build verified."
 
       - name: Verify Web Build
         run: |
