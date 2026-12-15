@@ -32,7 +32,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.50.2'
           cache: true
 
       - name: Verify Flutter
@@ -66,7 +66,7 @@ jobs:
 
       - name: Build Flutter Web
         working-directory: frontend/flutter_app
-        run: flutter build web --release --base-href=/web-research-ai-agent/ --dart-define-from-file="$RUNNER_TEMP/dart_defines.json"
+        run: flutter build web --release --no-wasm-dry-run --base-href=/web-research-ai-agent/ --dart-define-from-file="$RUNNER_TEMP/dart_defines.json"
 
       - name: Verify Web Build
         run: |
@@ -84,3 +84,4 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
