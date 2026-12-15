@@ -1,4 +1,4 @@
-﻿name: Deploy Researchly to GitHub Pages
+﻿name: Researchly - Flutter Web Deploy
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: github-pages
+  group: researchly-pages
   cancel-in-progress: true
 
 jobs:
@@ -24,36 +24,59 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout Researchly Branch
         uses: actions/checkout@v4
+        with:
+          ref: feature/researchly-premium-oauth
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
+
+      - name: Verify Flutter
+        run: flutter --version
 
       - name: Install Dependencies
         working-directory: frontend/flutter_app
         run: flutter pub get
 
-      - name: Create Secure Flutter Defines
+      - name: Validate Supabase Configuration
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          test -n "$SUPABASE_URL"
-          test -n "$SUPABASE_PUBLISHABLE_KEY"
+          if [ -z "$SUPABASE_URL" ]; then
+            echo "SUPABASE_URL repository secret is missing."
+            exit 1
+          fi
+          if [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "SUPABASE_PUBLISHABLE_KEY repository secret is missing."
+            exit 1
+          fi
+
+      - name: Create Flutter Defines
+        working-directory: frontend/flutter_app
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
           python3 -c 'import json,os; json.dump({"SUPABASE_URL":os.environ["SUPABASE_URL"],"SUPABASE_PUBLISHABLE_KEY":os.environ["SUPABASE_PUBLISHABLE_KEY"]},open(os.path.join(os.environ["RUNNER_TEMP"],"dart_defines.json"),"w"))'
 
       - name: Build Flutter Web
         working-directory: frontend/flutter_app
+        run: flutter build web --release --base-href=/web-research-ai-agent/ --dart-define-from-file="$RUNNER_TEMP/dart_defines.json"
+
+      - name: Verify Web Build
         run: |
-          flutter build web --release --base-href "/web-research-ai-agent/" --dart-define-from-file="$RUNNER_TEMP/dart_defines.json"
+          test -f frontend/flutter_app/build/web/index.html
+          echo "Researchly web build verified."
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload Build
+      - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@v4
         with:
           path: frontend/flutter_app/build/web
