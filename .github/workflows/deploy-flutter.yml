@@ -1,9 +1,9 @@
-﻿name: Deploy Flutter Research UI to GitHub Pages
+﻿name: Deploy Researchly to GitHub Pages
 
 on:
   push:
     branches:
-      - feature/flutter-research-ui
+      - feature/researchly-premium-oauth
   workflow_dispatch:
 
 permissions:
@@ -38,8 +38,14 @@ jobs:
 
       - name: Build Flutter Web
         working-directory: frontend/flutter_app
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          flutter build web --release --base-href /web-research-ai-agent/
+          flutter build web --release `
+            --base-href "/web-research-ai-agent/" `
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" `
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
