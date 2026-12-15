@@ -36,18 +36,19 @@ jobs:
         working-directory: frontend/flutter_app
         run: flutter pub get
 
-      - name: Build Flutter Web
-        working-directory: frontend/flutter_app
+      - name: Create Secure Flutter Defines
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-        run: >-
-          test -n "$SUPABASE_URL" &&
-          test -n "$SUPABASE_PUBLISHABLE_KEY" &&
-          flutter build web --release
-          --base-href "/web-research-ai-agent/"
-          --dart-define=SUPABASE_URL="$SUPABASE_URL"
-          --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+        run: |
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_PUBLISHABLE_KEY"
+          python3 -c 'import json,os; json.dump({"SUPABASE_URL":os.environ["SUPABASE_URL"],"SUPABASE_PUBLISHABLE_KEY":os.environ["SUPABASE_PUBLISHABLE_KEY"]},open(os.path.join(os.environ["RUNNER_TEMP"],"dart_defines.json"),"w"))'
+
+      - name: Build Flutter Web
+        working-directory: frontend/flutter_app
+        run: |
+          flutter build web --release --base-href "/web-research-ai-agent/" --dart-define-from-file="$RUNNER_TEMP/dart_defines.json"
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
