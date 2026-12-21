@@ -1,1948 +1,3265 @@
-import 'dart:async';
-import 'dart:typed_data';
+﻿import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:markdown/markdown.dart' as md;
 
-import 'auth/auth_gate.dart';
 import 'services/api_service.dart';
 
-const _ink = Color(0xFF17152F);
-const _muted = Color(0xFF77758F);
-const _aqua = Color(0xFF19C8C5);
-const _aquaDark = Color(0xFF079B9B);
-const _purple = Color(0xFF7656E8);
-const _lavender = Color(0xFFF0EDFF);
-const _mist = Color(0xFFF5F7FC);
-const _line = Color(0xFFE7E8F1);
-const _white = Colors.white;
+// Flow: landing page -> research API -> report page; history API -> saved report page.
+List<dynamic> _asList(Object? value) => value is List ? value : const [];
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await Supabase.initialize(
-    url: const String.fromEnvironment('SUPABASE_URL'),
-    publishableKey: const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY'),
-  );
+void main() {
   runApp(const ResearchAgentApp());
 }
+
+const Color _canvas = Color(0xFFF4FBFC);
+const Color _surface = Color(0xFFFFFFFF);
+const Color _surfaceRaised = Color(0xFFEAF8F8);
+const Color _border = Color(0xFFCEE7E9);
+const Color _blue = Color(0xFF0EA5A8);
+const Color _blueLight = Color(0xFF22D3EE);
+const Color _purple = Color(0xFF8B5CF6);
+const Color _emerald = Color(0xFF10B981);
+const Color _white = Color(0xFF172033);
+const Color _muted = Color(0xFF64748B);
 
 class ResearchAgentApp extends StatelessWidget {
   const ResearchAgentApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    title: 'Researchly — AI Research Studio',
-    theme: ThemeData(
-      useMaterial3: true,
-      scaffoldBackgroundColor: _mist,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: _purple,
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Research Agent',
+      // flutter_markdown still uses the framework Material types internally.
+      // ignore: deprecated_member_use
+      builder: (context, child) => MaterialUiCompatibilityBridge(
+        child: child ?? const SizedBox.shrink(),
+      ),
+      theme: ThemeData(
         brightness: Brightness.light,
-      ),
-      fontFamily: 'Arial',
-      textTheme: const TextTheme(
-        headlineLarge: TextStyle(
-          color: _ink,
-          fontWeight: FontWeight.w900,
-          letterSpacing: -1.5,
+        scaffoldBackgroundColor: _canvas,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: _blue,
+          brightness: Brightness.light,
+          surface: _surface,
         ),
-        headlineMedium: TextStyle(
-          color: _ink,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.8,
+        useMaterial3: true,
+        fontFamily: 'Segoe UI',
+        textTheme: const TextTheme(
+          bodyMedium: TextStyle(color: _white),
+          bodyLarge: TextStyle(color: _white),
         ),
-        titleLarge: TextStyle(color: _ink, fontWeight: FontWeight.w800),
-        bodyLarge: TextStyle(color: _ink, height: 1.55),
-        bodyMedium: TextStyle(color: _muted, height: 1.5),
       ),
-    ),
-    home: const AuthGate(child: ResearchWorkspace()),
-  );
+      home: const ResearchLandingPage(),
+    );
+  }
 }
 
-class ResearchWorkspace extends StatefulWidget {
-  const ResearchWorkspace({super.key});
+class ResearchLandingPage extends StatefulWidget {
+  const ResearchLandingPage({super.key});
+
   @override
-  State<ResearchWorkspace> createState() => _ResearchWorkspaceState();
+  State<ResearchLandingPage> createState() => _ResearchLandingPageState();
 }
 
-class _ResearchWorkspaceState extends State<ResearchWorkspace> {
-  int _index = 0;
-  Map<String, dynamic>? _latest;
-  bool _working = false;
-  int _workflowStep = 0;
-  Timer? _workflowTimer;
-  final _query = TextEditingController();
-  String _style = 'Conclusive';
+class _ResearchLandingPageState extends State<ResearchLandingPage> {
+  final ScrollController _scrollController = ScrollController();
+  final TextEditingController _promptController = TextEditingController();
+  final GlobalKey _heroKey = GlobalKey();
+  final GlobalKey _howItWorksKey = GlobalKey();
+  final GlobalKey _whoItsForKey = GlobalKey();
+  final GlobalKey _architectureKey = GlobalKey();
 
-  final _pages = const ['Home', 'Research', 'Research works', 'Reports'];
+  String _reportStyle = 'Conclusive';
+  bool _submitting = false;
+  int _mobileNavigationIndex = 0;
+  Offset? _cursorPosition;
+
+  static const _topics = [
+    (
+      'Agriculture Analytics',
+      'Which dashboard visualizations help farmers make faster intervention decisions without geospatial overwhelm?',
+    ),
+    (
+      'EV Battery Strategy',
+      'Compare solid-state vs. sodium-ion EV battery supply chains in 2026',
+    ),
+    (
+      'Manufacturing AI',
+      'How do edge-deployed vision models reduce defect rates in PCB manufacturing?',
+    ),
+  ];
 
   @override
   void dispose() {
-    _workflowTimer?.cancel();
-    _query.dispose();
+    _scrollController.dispose();
+    _promptController.dispose();
     super.dispose();
   }
 
-  Future<void> _startResearch() async {
-    final question = _query.text.trim();
-    if (question.length < 3) {
-      _notice('Add a research question with at least 3 characters.');
-      return;
-    }
-    setState(() {
-      _working = true;
-      _workflowStep = 0;
-      _index = 1;
-    });
-    _workflowTimer?.cancel();
-    _workflowTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
-      if (!mounted || !_working) {
-        timer.cancel();
-        return;
-      }
-      if (_workflowStep < 2) setState(() => _workflowStep++);
-    });
-    try {
-      final result = await ApiService.runResearch(
-        query: question,
-        reportStyle: _style,
-      );
-      if (!mounted) return;
-      _workflowTimer?.cancel();
-      setState(() {
-        _latest = result;
-        _working = false;
-        _workflowStep = 3;
-        _index = 3;
-      });
-      _notice('Your research report is ready.');
-    } catch (e) {
-      if (!mounted) return;
-      _workflowTimer?.cancel();
-      setState(() => _working = false);
-      _notice(e.toString());
-    }
-  }
-
-  void _notice(String value) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(value),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: _ink,
-      ),
+  void _scrollTo(GlobalKey key) {
+    final context = key.currentContext;
+    if (context == null) return;
+    Scrollable.ensureVisible(
+      context,
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeInOutCubic,
+      alignment: 0.08,
     );
   }
 
-  void _openReport(Map<String, dynamic> result) {
-    setState(() {
-      _latest = result;
-      _index = 3;
-    });
+  Future<void> _submitResearch() async {
+    final query = _promptController.text.trim();
+    if (query.length < 3) {
+      _showMessage('Enter a research question first.');
+      return;
+    }
+
+    setState(() => _submitting = true);
+    try {
+      final result = await ApiService.runResearch(
+        query: query,
+        reportStyle: _reportStyle,
+      );
+      if (!mounted) return;
+      ResearchResultStore.result = result;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ReportPage(result: result)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(error.toString());
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: _surfaceRaised,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = Supabase.instance.client.auth.currentUser;
-    final width = MediaQuery.sizeOf(context).width;
-    final compact = width < 850;
-    final profile = user?.userMetadata ?? {};
-    final avatar = profile['avatar_url'] ?? profile['picture'];
-    final name =
-        (profile['full_name'] ??
-                profile['name'] ??
-                user?.email?.split('@').first ??
-                'Researcher')
-            .toString();
-
-    final page = _working
-        ? WorkflowScreen(step: _workflowStep, query: _query.text)
-        : switch (_index) {
-            0 => HomeScreen(
-              name: name,
-              onResearch: () => setState(() => _index = 1),
-              onHistory: () => setState(() => _index = 2),
-              onOpenReport: _latest == null
-                  ? null
-                  : () => _openReport(_latest!),
-            ),
-            1 => ResearchScreen(
-              controller: _query,
-              style: _style,
-              onStyle: (v) => setState(() => _style = v),
-              onSubmit: _startResearch,
-            ),
-            2 => ResearchWorksScreen(onOpen: _openReport),
-            _ =>
-              _latest == null
-                  ? ReportsEmptyScreen(
-                      onResearch: () => setState(() => _index = 1),
-                    )
-                  : ReportScreen(
-                      result: _latest!,
-                      onBack: () => setState(() => _index = 2),
-                    ),
-          };
-
-    return Scaffold(
-      body: Row(
-        children: [
-          if (!compact)
-            _SideNavigation(
-              index: _index,
-              onSelect: (v) => setState(() => _index = v),
-              name: name,
-              avatar: avatar is String ? avatar : null,
-            ),
-          Expanded(
-            child: Column(
-              children: [
-                _TopBar(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 900;
+        final scaffold = Scaffold(
+          body: CustomScrollView(
+            controller: _scrollController,
+            slivers: [
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _HeaderDelegate(
                   compact: compact,
-                  title: _working ? 'Research workflow' : _pages[_index],
-                  name: name,
-                  avatar: avatar is String ? avatar : null,
-                  onProfile: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const ProfilePage()),
+                  onHowItWorks: () => _scrollTo(_howItWorksKey),
+                  onWhoItsFor: () => _scrollTo(_whoItsForKey),
+                  onArchitecture: () => _scrollTo(_architectureKey),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Container(
+                  key: _heroKey,
+                  child: _HeroSection(
+                    controller: _promptController,
+                    reportStyle: _reportStyle,
+                    submitting: _submitting,
+                    topics: _topics,
+                    onStyleChanged: (value) =>
+                        setState(() => _reportStyle = value),
+                    onTopicSelected: (topic) {
+                      _promptController.text = topic.$2;
+                      _promptController.selection = TextSelection.collapsed(
+                        offset: topic.$2.length,
+                      );
+                    },
+                    onSubmit: _submitResearch,
                   ),
                 ),
-                Expanded(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 380),
-                    switchInCurve: Curves.easeOutCubic,
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(
-                        position: Tween(
-                          begin: const Offset(.025, 0),
-                          end: Offset.zero,
-                        ).animate(animation),
-                        child: child,
-                      ),
+              ),
+              SliverToBoxAdapter(
+                child: Container(
+                  key: _howItWorksKey,
+                  child: const _HowItWorksSection(),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Container(
+                  key: _whoItsForKey,
+                  child: const _WhoItsForSection(),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Container(
+                  key: _architectureKey,
+                  child: const _ArchitectureSection(),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: _ClosingSection(onStart: () => _scrollTo(_heroKey)),
+              ),
+              SliverToBoxAdapter(
+                child: _Footer(
+                  onHome: () => _scrollController.animateTo(
+                    0,
+                    duration: const Duration(milliseconds: 500),
+                    curve: Curves.easeOut,
+                  ),
+                  onResearch: () => _scrollTo(_heroKey),
+                  onAbout: () => _scrollTo(_whoItsForKey),
+                  onHistory: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const HistoryPage(),
                     ),
-                    child: KeyedSubtree(
-                      key: ValueKey('$_index-$_working-${_latest?['query']}'),
-                      child: page,
-                    ),
                   ),
                 ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: compact && !_working
-          ? NavigationBar(
-              selectedIndex: _index,
-              onDestinationSelected: (v) => setState(() => _index = v),
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.grid_view_rounded),
-                  label: 'Home',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.search_rounded),
-                  label: 'Research',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.folder_copy_rounded),
-                  label: 'Works',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.auto_stories_rounded),
-                  label: 'Reports',
-                ),
-              ],
-            )
-          : null,
-    );
-  }
-}
-
-class _SideNavigation extends StatelessWidget {
-  final int index;
-  final ValueChanged<int> onSelect;
-  final String name;
-  final String? avatar;
-  const _SideNavigation({
-    required this.index,
-    required this.onSelect,
-    required this.name,
-    this.avatar,
-  });
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 248,
-    decoration: const BoxDecoration(
-      color: _white,
-      border: Border(right: BorderSide(color: _line)),
-    ),
-    padding: const EdgeInsets.fromLTRB(18, 28, 18, 18),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [_aqua, _purple]),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Icon(
-                Icons.travel_explore_rounded,
-                color: _white,
-                size: 24,
-              ),
-            ),
-            const SizedBox(width: 11),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'RESEARCHLY',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.1,
-                    color: _ink,
-                  ),
-                ),
-                Text(
-                  'AI RESEARCH STUDIO',
-                  style: TextStyle(
-                    fontSize: 9,
-                    letterSpacing: 1.3,
-                    color: _muted,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: 42),
-        const _SmallLabel('WORKSPACE'),
-        const SizedBox(height: 12),
-        for (final item in [
-          (0, Icons.grid_view_rounded, 'Home'),
-          (1, Icons.search_rounded, 'Research'),
-          (2, Icons.folder_copy_rounded, 'Research works'),
-          (3, Icons.auto_stories_rounded, 'Reports'),
-        ])
-          _NavItem(
-            index: item.$1,
-            selected: index == item.$1,
-            icon: item.$2,
-            label: item.$3,
-            onTap: () => onSelect(item.$1),
-          ),
-        const Spacer(),
-        Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [_lavender, Color(0xFFE3FAF8)],
-            ),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.auto_awesome_rounded, color: _purple),
-              SizedBox(height: 10),
-              Text(
-                'Curiosity, meet clarity.',
-                style: TextStyle(color: _ink, fontWeight: FontWeight.w800),
-              ),
-              SizedBox(height: 5),
-              Text(
-                'Turn your questions into useful knowledge.',
-                style: TextStyle(color: _muted, fontSize: 12),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            _Avatar(url: avatar, name: name, radius: 18),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: _ink,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const Icon(
-              Icons.verified_user_outlined,
-              color: _aquaDark,
-              size: 17,
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
-}
-
-class _NavItem extends StatelessWidget {
-  final int index;
-  final bool selected;
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  const _NavItem({
-    required this.index,
-    required this.selected,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 7),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(13),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
-        decoration: BoxDecoration(
-          color: selected ? _lavender : Colors.transparent,
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 19, color: selected ? _purple : _muted),
-            const SizedBox(width: 12),
-            Text(
-              label,
-              style: TextStyle(
-                color: selected ? _purple : _muted,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-              ),
-            ),
-            const Spacer(),
-            if (selected)
-              Container(
-                width: 5,
-                height: 5,
-                decoration: const BoxDecoration(
-                  color: _aqua,
-                  shape: BoxShape.circle,
-                ),
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-class _TopBar extends StatelessWidget {
-  final bool compact;
-  final String title;
-  final String name;
-  final String? avatar;
-  final VoidCallback onProfile;
-  const _TopBar({
-    required this.compact,
-    required this.title,
-    required this.name,
-    this.avatar,
-    required this.onProfile,
-  });
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 76,
-    padding: EdgeInsets.symmetric(horizontal: compact ? 18 : 34),
-    decoration: const BoxDecoration(
-      color: _white,
-      border: Border(bottom: BorderSide(color: _line)),
-    ),
-    child: Row(
-      children: [
-        if (compact) const Icon(Icons.travel_explore_rounded, color: _purple),
-        if (compact) const SizedBox(width: 10),
-        Text(
-          title,
-          style: const TextStyle(
-            color: _ink,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const Spacer(),
-        if (!compact)
-          const Text(
-            'Your ideas deserve deeper answers.',
-            style: TextStyle(color: _muted, fontSize: 12),
-          ),
-        const SizedBox(width: 16),
-        InkWell(
-          onTap: onProfile,
-          borderRadius: BorderRadius.circular(30),
-          child: Row(
+          bottomNavigationBar: compact
+              ? _MobileNavigation(
+                  selectedIndex: _mobileNavigationIndex,
+                  onDestinationSelected: (index) {
+                    setState(() => _mobileNavigationIndex = index);
+                    switch (index) {
+                      case 0:
+                        _scrollController.animateTo(
+                          0,
+                          duration: const Duration(milliseconds: 500),
+                          curve: Curves.easeOut,
+                        );
+                        break;
+                      case 1:
+                        _scrollTo(_heroKey);
+                        break;
+                      case 2:
+                        _scrollTo(_howItWorksKey);
+                        break;
+                      case 3:
+                        _scrollTo(_architectureKey);
+                        break;
+                    }
+                  },
+                )
+              : null,
+        );
+        return MouseRegion(
+          onHover: (event) {
+            if (_cursorPosition == event.localPosition) return;
+            setState(() => _cursorPosition = event.localPosition);
+          },
+          onExit: (_) {
+            if (_cursorPosition != null) {
+              setState(() => _cursorPosition = null);
+            }
+          },
+          child: Stack(
             children: [
-              _Avatar(url: avatar, name: name, radius: 19),
-              if (!compact) ...[
-                const SizedBox(width: 9),
-                Text(
-                  name,
-                  style: const TextStyle(
-                    color: _ink,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(width: 5),
-                const Icon(Icons.keyboard_arrow_down_rounded, color: _muted),
-              ],
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _Avatar extends StatelessWidget {
-  final String? url;
-  final String name;
-  final double radius;
-  const _Avatar({this.url, required this.name, required this.radius});
-  @override
-  Widget build(BuildContext context) => CircleAvatar(
-    radius: radius,
-    backgroundColor: _lavender,
-    backgroundImage: url == null || url!.isEmpty ? null : NetworkImage(url!),
-    child: url == null || url!.isEmpty
-        ? Text(
-            name.isEmpty ? 'R' : name[0].toUpperCase(),
-            style: const TextStyle(color: _purple, fontWeight: FontWeight.w900),
-          )
-        : null,
-  );
-}
-
-class _SmallLabel extends StatelessWidget {
-  final String text;
-  const _SmallLabel(this.text);
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: const TextStyle(
-      color: _muted,
-      fontSize: 10,
-      letterSpacing: 1.5,
-      fontWeight: FontWeight.w900,
-    ),
-  );
-}
-
-class _PageFrame extends StatelessWidget {
-  final Widget child;
-  final EdgeInsets padding;
-  const _PageFrame({
-    required this.child,
-    this.padding = const EdgeInsets.fromLTRB(22, 28, 22, 38),
-  });
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: padding,
-    child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1120),
-        child: child,
-      ),
-    ),
-  );
-}
-
-class HomeScreen extends StatelessWidget {
-  final String name;
-  final VoidCallback onResearch;
-  final VoidCallback onHistory;
-  final VoidCallback? onOpenReport;
-  const HomeScreen({
-    super.key,
-    required this.name,
-    required this.onResearch,
-    required this.onHistory,
-    this.onOpenReport,
-  });
-  @override
-  Widget build(BuildContext context) => _PageFrame(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(30),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF201A46), Color(0xFF49358D), Color(0xFF087F86)],
-            ),
-            borderRadius: BorderRadius.circular(26),
-          ),
-          child: LayoutBuilder(
-            builder: (context, c) => Flex(
-              direction: c.maxWidth < 650 ? Axis.vertical : Axis.horizontal,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ExpandedIfWide(
-                  isWide: c.maxWidth >= 650,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              scaffold,
+              if (_cursorPosition != null)
+                IgnorePointer(
+                  child: Stack(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .13),
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                        child: const Text(
-                          '✦ YOUR PERSONAL RESEARCH SPACE',
-                          style: TextStyle(
-                            color: _white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 90),
+                        curve: Curves.easeOut,
+                        left: _cursorPosition!.dx - 72,
+                        top: _cursorPosition!.dy - 72,
+                        child: Container(
+                          width: 144,
+                          height: 144,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                _blueLight.withValues(alpha: 0.15),
+                                _purple.withValues(alpha: 0.07),
+                                Colors.transparent,
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 22),
-                      Text(
-                        'Think bigger, $name.',
-                        style: const TextStyle(
-                          color: _white,
-                          fontSize: 34,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -1.1,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'Explore a question. Follow the evidence. Leave with clarity.',
-                        style: TextStyle(
-                          color: Color(0xFFE6E3FF),
-                          fontSize: 15,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton.icon(
-                        onPressed: onResearch,
-                        icon: const Icon(Icons.bolt_rounded),
-                        label: const Text('Start a new research'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _aqua,
-                          foregroundColor: _ink,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 16,
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 45),
+                        curve: Curves.easeOut,
+                        left: _cursorPosition!.dx - 7,
+                        top: _cursorPosition!.dy - 7,
+                        child: Container(
+                          width: 14,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _white.withValues(alpha: 0.75),
+                            border: Border.all(color: Colors.white, width: 2),
+                            boxShadow: [
+                              BoxShadow(
+                                color: _blue.withValues(alpha: 0.35),
+                                blurRadius: 12,
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                if (c.maxWidth >= 650) const SizedBox(width: 25),
-                if (c.maxWidth >= 650) const _HeroOrbital(),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _HeaderDelegate extends SliverPersistentHeaderDelegate {
+  final bool compact;
+  final VoidCallback onHowItWorks;
+  final VoidCallback onWhoItsFor;
+  final VoidCallback onArchitecture;
+
+  const _HeaderDelegate({
+    required this.compact,
+    required this.onHowItWorks,
+    required this.onWhoItsFor,
+    required this.onArchitecture,
+  });
+
+  @override
+  double get minExtent => compact ? 68 : 76;
+
+  @override
+  double get maxExtent => minExtent;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Container(
+      color: _canvas.withValues(alpha: 0.96),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 18 : 32),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1140),
+          child: Row(
+            children: [
+              const _Brand(),
+              const Spacer(),
+              if (!compact) ...[
+                _HeaderLink('How it works', onHowItWorks),
+                _HeaderLink("Who it's for", onWhoItsFor),
+                _HeaderLink('Architecture', onArchitecture),
+                _HeaderLink('History', () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const HistoryPage(),
+                    ),
+                  );
+                }),
+                const SizedBox(width: 18),
+                const _StatusPill(),
+                const SizedBox(width: 12),
               ],
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: _surface,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: _border),
+                ),
+                child: const Icon(Icons.tune_rounded, size: 18, color: _muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _HeaderDelegate oldDelegate) =>
+      compact != oldDelegate.compact;
+}
+
+class _Brand extends StatelessWidget {
+  const _Brand();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: _blue.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: _blue.withValues(alpha: 0.45)),
+          ),
+          child: const Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(Icons.hub_outlined, color: _blueLight, size: 18),
+              Positioned(
+                top: 7,
+                right: 7,
+                child: CircleAvatar(radius: 2, backgroundColor: _emerald),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 11),
+        const Text(
+          'Research Agent',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeaderLink extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _HeaderLink(this.label, this.onTap);
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: _muted,
+        padding: const EdgeInsets.symmetric(horizontal: 13),
+      ),
+      child: Text(label, style: const TextStyle(fontSize: 13)),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      decoration: BoxDecoration(
+        color: _emerald.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _emerald.withValues(alpha: 0.24)),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(radius: 3, backgroundColor: _emerald),
+          SizedBox(width: 7),
+          Text(
+            'API Connected',
+            style: TextStyle(
+              color: _emerald,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroSection extends StatelessWidget {
+  final TextEditingController controller;
+  final String reportStyle;
+  final bool submitting;
+  final List<(String, String)> topics;
+  final ValueChanged<String> onStyleChanged;
+  final ValueChanged<(String, String)> onTopicSelected;
+  final VoidCallback onSubmit;
+
+  const _HeroSection({
+    required this.controller,
+    required this.reportStyle,
+    required this.submitting,
+    required this.topics,
+    required this.onStyleChanged,
+    required this.onTopicSelected,
+    required this.onSubmit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFE9FDFC), Color(0xFFF2EFFC), Color(0xFFF9FBFF)],
         ),
-        const SizedBox(height: 28),
-        const Text(
-          'Your workspace, at a glance',
-          style: TextStyle(
-            color: _ink,
-            fontSize: 22,
-            fontWeight: FontWeight.w900,
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -90,
+            top: 50,
+            child: _DecorativeOrb(
+              size: 270,
+              color: _purple.withValues(alpha: 0.10),
+            ),
           ),
-        ),
-        const SizedBox(height: 15),
-        LayoutBuilder(
-          builder: (context, c) {
-            final count = c.maxWidth < 540
-                ? 1
-                : c.maxWidth < 850
-                ? 2
-                : 3;
-            return GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: count,
-              mainAxisSpacing: 13,
-              crossAxisSpacing: 13,
-              childAspectRatio: 2.45,
-              children: const [
-                _MetricCard(
-                  icon: Icons.travel_explore_rounded,
-                  value: 'AI-powered',
-                  label: 'Research engine',
-                  tint: _aqua,
-                ),
-                _MetricCard(
-                  icon: Icons.fact_check_rounded,
-                  value: 'Evidence-led',
-                  label: 'Source-focused insights',
-                  tint: _purple,
-                ),
-                _MetricCard(
-                  icon: Icons.auto_stories_rounded,
-                  value: 'Step by step',
-                  label: 'Readable reports',
-                  tint: Color(0xFFED9C45),
-                ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 28),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Pick up where curiosity takes you',
-                style: TextStyle(
-                  color: _ink,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
+          Positioned(
+            left: -70,
+            bottom: 100,
+            child: _DecorativeOrb(
+              size: 220,
+              color: _blue.withValues(alpha: 0.10),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 82, 20, 96),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1140),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final stacked = constraints.maxWidth < 900;
+                    final heroCopy = Column(
+                      crossAxisAlignment: stacked
+                          ? CrossAxisAlignment.center
+                          : CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _surface,
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(color: _border),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x140F766E),
+                                blurRadius: 20,
+                                offset: Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.auto_awesome_rounded,
+                                size: 15,
+                                color: _purple,
+                              ),
+                              SizedBox(width: 8),
+                              Text(
+                                'SMARTER RESEARCH, CLEARER ANSWERS',
+                                style: TextStyle(
+                                  color: _purple,
+                                  fontSize: 10,
+                                  letterSpacing: 1,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        Text(
+                          'Turn complex questions into clear answers.',
+                          textAlign: stacked
+                              ? TextAlign.center
+                              : TextAlign.left,
+                          style: TextStyle(
+                            fontSize: stacked ? 40 : 54,
+                            height: 1.05,
+                            letterSpacing: -2,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        ShaderMask(
+                          shaderCallback: (bounds) => const LinearGradient(
+                            colors: [_purple, _blue, _blueLight],
+                          ).createShader(bounds),
+                          child: Text(
+                            'Research, visualized.',
+                            textAlign: stacked
+                                ? TextAlign.center
+                                : TextAlign.left,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: stacked ? 40 : 54,
+                              height: 1.05,
+                              letterSpacing: -2,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        Text(
+                          'Ask one question. We search trusted sources, verify the evidence, and turn it into a focused report you can understand.',
+                          textAlign: stacked
+                              ? TextAlign.center
+                              : TextAlign.left,
+                          style: const TextStyle(
+                            color: _muted,
+                            fontSize: 17,
+                            height: 1.65,
+                          ),
+                        ),
+                        const SizedBox(height: 26),
+                        Wrap(
+                          alignment: stacked
+                              ? WrapAlignment.center
+                              : WrapAlignment.start,
+                          spacing: 18,
+                          runSpacing: 10,
+                          children: const [
+                            _HeroBenefit(
+                              icon: Icons.verified_rounded,
+                              label: 'Source-grounded',
+                            ),
+                            _HeroBenefit(
+                              icon: Icons.bolt_rounded,
+                              label: 'Fast synthesis',
+                            ),
+                            _HeroBenefit(
+                              icon: Icons.visibility_rounded,
+                              label: 'Easy to read',
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
+                    final preview = const _ResearchPreview();
+                    final topContent = stacked
+                        ? Column(
+                            children: [
+                              heroCopy,
+                              const SizedBox(height: 44),
+                              preview,
+                            ],
+                          )
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(flex: 6, child: heroCopy),
+                              const SizedBox(width: 54),
+                              Expanded(flex: 5, child: preview),
+                            ],
+                          );
+                    return Column(
+                      children: [
+                        topContent,
+                        const SizedBox(height: 54),
+                        Container(
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: _surface.withValues(alpha: 0.94),
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: _border),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x1A4338CA),
+                                blurRadius: 42,
+                                offset: Offset(0, 18),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            children: [
+                              TextField(
+                                controller: controller,
+                                minLines: 4,
+                                maxLines: 8,
+                                decoration: const InputDecoration(
+                                  hintText:
+                                      'What would you like to understand?',
+                                  hintStyle: TextStyle(color: _muted),
+                                  border: InputBorder.none,
+                                  contentPadding: EdgeInsets.all(10),
+                                ),
+                              ),
+                              const Divider(color: _border, height: 24),
+                              LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final compact = constraints.maxWidth < 560;
+                                  final selector = _ReportStyleSelector(
+                                    value: reportStyle,
+                                    onChanged: onStyleChanged,
+                                  );
+                                  final submit = FilledButton(
+                                    onPressed: submitting ? null : onSubmit,
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: _purple,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 28,
+                                        vertical: 18,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    child: submitting
+                                        ? const SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                'Start research',
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                              SizedBox(width: 8),
+                                              Icon(
+                                                Icons.arrow_forward_rounded,
+                                                size: 18,
+                                              ),
+                                            ],
+                                          ),
+                                  );
+                                  if (compact) {
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        selector,
+                                        const SizedBox(height: 12),
+                                        submit,
+                                      ],
+                                    );
+                                  }
+                                  return Row(
+                                    children: [
+                                      selector,
+                                      const Spacer(),
+                                      submit,
+                                    ],
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Try one of these ideas',
+                            style: TextStyle(
+                              color: _muted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: topics
+                              .map(
+                                (topic) => _TopicChip(
+                                  topic: topic,
+                                  onTap: () => onTopicSelected(topic),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
-            TextButton(
-              onPressed: onHistory,
-              child: const Text('View research works →'),
-            ),
-          ],
-        ),
-        _ActionCard(
-          icon: Icons.search_rounded,
-          title: 'Have a question in mind?',
-          subtitle: 'Start a focused research session and turn it into a clear report.',
-          action: 'Start researching',
-          onTap: onResearch,
-        ),
-        if (onOpenReport != null) ...[
-          const SizedBox(height: 13),
-          _ActionCard(
-            icon: Icons.auto_stories_rounded,
-            title: 'Continue with your latest report',
-            subtitle: 'Open the report you were just exploring.',
-            action: 'Open report',
-            onTap: onOpenReport!,
           ),
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
-class ExpandedIfWide extends StatelessWidget {
-  final bool isWide;
-  final Widget child;
-  const ExpandedIfWide({required this.isWide, required this.child});
+class _DecorativeOrb extends StatelessWidget {
+  final double size;
+  final Color color;
+
+  const _DecorativeOrb({required this.size, required this.color});
+
   @override
-  Widget build(BuildContext context) => isWide ? Expanded(child: child) : child;
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color,
+        boxShadow: [
+          BoxShadow(color: color, blurRadius: size / 2, spreadRadius: size / 8),
+        ],
+      ),
+    );
+  }
 }
 
-class _HeroOrbital extends StatelessWidget {
-  const _HeroOrbital();
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 260,
-    height: 210,
-    child: Stack(
-      alignment: Alignment.center,
-      children: [
-        Container(
-          width: 180,
-          height: 180,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: Colors.white.withValues(alpha: .18),
-              width: 1.4,
-            ),
-          ),
-        ),
-        Container(
-          width: 130,
-          height: 130,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(colors: [_aqua, _purple]),
-            boxShadow: [
-              BoxShadow(color: _aqua.withValues(alpha: .3), blurRadius: 35),
-            ],
-          ),
-          child: const Icon(
-            Icons.psychology_alt_rounded,
-            size: 65,
-            color: _white,
-          ),
-        ),
-        const Positioned(
-          top: 15,
-          right: 32,
-          child: _OrbitChip(icon: Icons.search, text: 'Discover'),
-        ),
-        const Positioned(
-          bottom: 18,
-          left: 4,
-          child: _OrbitChip(icon: Icons.verified, text: 'Verify'),
-        ),
-        const Positioned(
-          bottom: 22,
-          right: 0,
-          child: _OrbitChip(icon: Icons.auto_awesome, text: 'Explain'),
-        ),
-      ],
-    ),
-  );
-}
-
-class _OrbitChip extends StatelessWidget {
+class _HeroBenefit extends StatelessWidget {
   final IconData icon;
-  final String text;
-  const _OrbitChip({required this.icon, required this.text});
+  final String label;
+
+  const _HeroBenefit({required this.icon, required this.label});
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .14),
-      borderRadius: BorderRadius.circular(30),
-      border: Border.all(color: Colors.white24),
-    ),
-    child: Row(
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 13, color: _aqua),
-        const SizedBox(width: 5),
+        Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: _emerald.withValues(alpha: 0.12),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 14, color: _emerald),
+        ),
+        const SizedBox(width: 8),
         Text(
-          text,
+          label,
           style: const TextStyle(
             color: _white,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.w700,
           ),
         ),
       ],
-    ),
-  );
+    );
+  }
 }
 
-class _MetricCard extends StatelessWidget {
-  final IconData icon;
-  final String value;
-  final String label;
-  final Color tint;
-  const _MetricCard({
-    required this.icon,
-    required this.value,
-    required this.label,
-    required this.tint,
-  });
-  @override
-  Widget build(BuildContext context) => _Panel(
-    child: Row(
-      children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: tint.withValues(alpha: .12),
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: Icon(icon, color: tint),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  color: _ink,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 16,
-                ),
-              ),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: _muted, fontSize: 11),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
+class _ResearchPreview extends StatelessWidget {
+  const _ResearchPreview();
 
-class _ActionCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String action;
-  final VoidCallback onTap;
-  const _ActionCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.action,
-    required this.onTap,
-  });
   @override
-  Widget build(BuildContext context) => _Panel(
-    child: Row(
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: _lavender,
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: Icon(icon, color: _purple),
+  Widget build(BuildContext context) {
+    return Container(
+      height: 430,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF111827), Color(0xFF2E1065), Color(0xFF0F172A)],
         ),
-        const SizedBox(width: 15),
-        Expanded(
-          child: Column(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x4D4338CA),
+            blurRadius: 48,
+            offset: Offset(0, 24),
+          ),
+        ],
+      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: _ink,
+              Row(
+                children: [
+                  for (final color in [
+                    Color(0xFFEF4444),
+                    Color(0xFFF59E0B),
+                    Color(0xFF10B981),
+                  ])
+                    Container(
+                      width: 8,
+                      height: 8,
+                      margin: const EdgeInsets.only(right: 6),
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _emerald.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Text(
+                      'LIVE',
+                      style: TextStyle(
+                        color: Color(0xFF6EE7B7),
+                        fontSize: 9,
+                        letterSpacing: 1,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'Evidence map',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              Text(
-                subtitle,
-                style: const TextStyle(color: _muted, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 10),
-        FilledButton.tonal(onPressed: onTap, child: Text(action)),
-      ],
-    ),
-  );
-}
-
-class ResearchScreen extends StatelessWidget {
-  final TextEditingController controller;
-  final String style;
-  final ValueChanged<String> onStyle;
-  final VoidCallback onSubmit;
-  const ResearchScreen({
-    super.key,
-    required this.controller,
-    required this.style,
-    required this.onStyle,
-    required this.onSubmit,
-  });
-  @override
-  Widget build(BuildContext context) => _PageFrame(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _PageHeading(
-          eyebrow: 'RESEARCH STUDIO',
-          title: 'What do you want to understand?',
-          subtitle:
-              'One thoughtful question is the start of a powerful discovery.',
-        ),
-        const SizedBox(height: 22),
-        _Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+              const SizedBox(height: 5),
               const Text(
-                'YOUR RESEARCH QUESTION',
-                style: TextStyle(
-                  color: _purple,
-                  fontSize: 10,
-                  letterSpacing: 1.4,
-                  fontWeight: FontWeight.w900,
-                ),
+                'Cross-source signal analysis',
+                style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                minLines: 5,
-                maxLines: 8,
-                style: const TextStyle(color: _ink, fontSize: 16),
-                decoration: InputDecoration(
-                  hintText:
-                      'Example: How is AI changing early disease detection?',
-                  hintStyle: const TextStyle(color: Color(0xFFAAA8BB)),
-                  filled: true,
-                  fillColor: _mist,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide.none,
+              const SizedBox(height: 18),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: CustomPaint(
+                    painter: _EvidenceGraphPainter(),
+                    child: const SizedBox.expand(),
                   ),
-                  contentPadding: const EdgeInsets.all(18),
                 ),
               ),
-              const SizedBox(height: 22),
-              const Text(
-                'CHOOSE YOUR REPORT STYLE',
-                style: TextStyle(
-                  color: _purple,
-                  fontSize: 10,
-                  letterSpacing: 1.4,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 9,
-                runSpacing: 9,
-                children: ['Detailed', 'Conclusive', 'Analytical', 'Combined']
-                    .map(
-                      (v) => ChoiceChip(
-                        label: Text(v),
-                        selected: style == v,
-                        onSelected: (_) => onStyle(v),
-                        selectedColor: _lavender,
-                        labelStyle: TextStyle(
-                          color: style == v ? _purple : _muted,
-                          fontWeight: FontWeight.w700,
-                        ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 16,
+                    color: _emerald,
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      '12 trusted sources analyzed',
+                      style: TextStyle(
+                        color: Color(0xFFE2E8F0),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                       ),
-                    )
-                    .toList(),
-              ),
-              const SizedBox(height: 22),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: onSubmit,
-                  icon: const Icon(Icons.auto_awesome_rounded),
-                  label: const Text('Begin AI research'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _purple,
-                    foregroundColor: _white,
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                ),
+                  Text(
+                    '94%',
+                    style: TextStyle(
+                      color: _blueLight.withValues(alpha: 0.95),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 20),
-        const _SectionHint(
-          icon: Icons.lightbulb_outline_rounded,
-          title: 'A strong question gets a stronger report',
-          body: 'Be specific about the topic, audience, location, timeframe, or comparison you want explored.',
-        ),
-      ],
-    ),
-  );
+          Positioned(
+            right: -10,
+            top: 82,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(13),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x33000000),
+                    blurRadius: 18,
+                    offset: Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.hub_rounded, size: 16, color: _purple),
+                  SizedBox(width: 7),
+                  Text(
+                    'Facts connected',
+                    style: TextStyle(
+                      color: _white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            left: -8,
+            bottom: 70,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: _surface,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: _border),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x33000000),
+                    blurRadius: 18,
+                    offset: Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.auto_awesome_rounded, size: 16, color: _blue),
+                  SizedBox(width: 7),
+                  Text(
+                    'Answer synthesized',
+                    style: TextStyle(
+                      color: _white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class WorkflowScreen extends StatelessWidget {
-  final int step;
-  final String query;
-  const WorkflowScreen({super.key, required this.step, required this.query});
-  static const stages = [
+class _EvidenceGraphPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gridPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.07)
+      ..strokeWidth = 1;
+    for (var index = 1; index < 6; index++) {
+      final x = size.width * index / 6;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
+    }
+    for (var index = 1; index < 5; index++) {
+      final y = size.height * index / 5;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    final paths = [
+      (Color(0xFF22D3EE), 0.68, 22.0),
+      (Color(0xFFA78BFA), 0.48, 48.0),
+      (Color(0xFFEC4899), 0.30, 78.0),
+    ];
+    for (final (color, amplitude, phase) in paths) {
+      final path = Path()..moveTo(0, size.height * 0.72);
+      for (var x = 0.0; x <= size.width; x += 6) {
+        final normalized = x / size.width;
+        final y =
+            size.height * (0.55 + amplitude * 0.18) +
+            (size.height * 0.18) *
+                (0.5 * (1 + (normalized * 5 * 3.14159 + phase / 10).sin()));
+        path.lineTo(x, y);
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color.withValues(alpha: 0.9)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+extension on double {
+  double sin() => math.sin(this);
+}
+
+class _ReportStyleSelector extends StatelessWidget {
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  const _ReportStyleSelector({required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      initialValue: value,
+      onSelected: onChanged,
+      position: PopupMenuPosition.over,
+      color: _surfaceRaised,
+      itemBuilder: (context) => const [
+        PopupMenuItem(value: 'Conclusive', child: Text('Conclusive')),
+        PopupMenuItem(value: 'Comparative', child: Text('Comparative')),
+        PopupMenuItem(value: 'Executive Brief', child: Text('Executive Brief')),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+        decoration: BoxDecoration(
+          color: _surfaceRaised,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'REPORT STYLE:',
+              style: TextStyle(
+                color: _muted,
+                fontSize: 10,
+                letterSpacing: 1.1,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              value.toUpperCase(),
+              style: const TextStyle(
+                color: _blueLight,
+                fontSize: 10,
+                letterSpacing: 1.1,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 5),
+            const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 16,
+              color: _muted,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TopicChip extends StatelessWidget {
+  final (String, String) topic;
+  final VoidCallback onTap;
+
+  const _TopicChip({required this.topic, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 250),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+        decoration: BoxDecoration(
+          color: _surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.topic_rounded, size: 14, color: _blueLight),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(
+                topic.$1,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: _white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HowItWorksSection extends StatefulWidget {
+  const _HowItWorksSection();
+
+  @override
+  State<_HowItWorksSection> createState() => _HowItWorksSectionState();
+}
+
+class _HowItWorksSectionState extends State<_HowItWorksSection> {
+  double _progress = 0;
+  final GlobalKey _sectionKey = GlobalKey();
+
+  void _updateProgress(ScrollNotification notification) {
+    final context = _sectionKey.currentContext;
+    if (context == null) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+
+    final viewportHeight = notification.metrics.viewportDimension;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final nextProgress =
+        ((viewportHeight - top) / (viewportHeight + box.size.height)).clamp(
+          0.0,
+          1.0,
+        );
+    if ((nextProgress - _progress).abs() < 0.01) return;
+    setState(() => _progress = nextProgress);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        _updateProgress(notification);
+        return false;
+      },
+      child: Container(
+        key: _sectionKey,
+        child: _Section(
+          eyebrow: 'HOW IT WORKS',
+          title: 'From question to clarity',
+          subtitle: 'Follow the process as it fills in with your scroll.',
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 760;
+              const steps = [
+                (
+                  '01',
+                  'Ask',
+                  'Describe the question you want answered.',
+                  Icons.chat_bubble_outline_rounded,
+                ),
+                (
+                  '02',
+                  'Investigate',
+                  'We find, read, and compare trusted evidence.',
+                  Icons.travel_explore_rounded,
+                ),
+                (
+                  '03',
+                  'Understand',
+                  'Facts become a concise report with clear highlights.',
+                  Icons.auto_awesome_rounded,
+                ),
+              ];
+              return Column(
+                children: [
+                  _FlowProgress(progress: _progress, compact: compact),
+                  const SizedBox(height: 26),
+                  if (compact)
+                    Column(
+                      children: [
+                        for (var index = 0; index < steps.length; index++)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: _StepCard(
+                              number: steps[index].$1,
+                              title: steps[index].$2,
+                              description: steps[index].$3,
+                              icon: steps[index].$4,
+                              active: _progress >= index / 2,
+                            ),
+                          ),
+                      ],
+                    )
+                  else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (var index = 0; index < steps.length; index++)
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                right: index == steps.length - 1 ? 0 : 14,
+                              ),
+                              child: _StepCard(
+                                number: steps[index].$1,
+                                title: steps[index].$2,
+                                description: steps[index].$3,
+                                icon: steps[index].$4,
+                                active: _progress >= index / 2,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FlowProgress extends StatelessWidget {
+  final double progress;
+  final bool compact;
+
+  const _FlowProgress({required this.progress, required this.compact});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Container(
+          height: compact ? 8 : 10,
+          decoration: BoxDecoration(
+            color: _border,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          alignment: Alignment.centerLeft,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOut,
+            width: constraints.maxWidth * progress,
+            constraints: BoxConstraints(minWidth: progress == 0 ? 0 : 18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [_purple, _blue, _blueLight],
+              ),
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StepCard extends StatelessWidget {
+  final String number;
+  final String title;
+  final String description;
+  final IconData icon;
+  final bool active;
+
+  const _StepCard({
+    required this.number,
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.active,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      height: 210,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: active ? _surface : _surface.withValues(alpha: 0.68),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: active ? _blue.withValues(alpha: 0.45) : _border,
+        ),
+        boxShadow: active
+            ? [
+                BoxShadow(
+                  color: _blue.withValues(alpha: 0.12),
+                  blurRadius: 28,
+                  offset: const Offset(0, 14),
+                ),
+              ]
+            : const [],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                number,
+                style: TextStyle(
+                  color: active ? _blueLight : _muted,
+                  fontSize: 31,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -1,
+                ),
+              ),
+              const Spacer(),
+              Icon(icon, color: active ? _purple : _muted, size: 24),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            description,
+            style: const TextStyle(color: _muted, height: 1.55, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WhoItsForSection extends StatelessWidget {
+  const _WhoItsForSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final personas = [
+      (
+        Icons.agriculture_outlined,
+        'AgTech & Field Analysts',
+        'Turn dense NDVI, geospatial, and sensor literature into clear intervention frameworks.',
+        'Field intelligence',
+      ),
+      (
+        Icons.query_stats_outlined,
+        'Product & Strategy Teams',
+        'Synthesize market landscapes, user workflows, and competitive benchmarks fast.',
+        'Market clarity',
+      ),
+      (
+        Icons.science_outlined,
+        'Academic & Technical Researchers',
+        'Automate cross-source evidence gathering and structured literature synthesis.',
+        'Evidence synthesis',
+      ),
+      (
+        Icons.insights_outlined,
+        'Consultants & Decision Makers',
+        'Get conclusive answers without sifting through dozens of raw tabs and PDFs.',
+        'Decision support',
+      ),
+    ];
+
+    return _Section(
+      eyebrow: 'WHO IT IS FOR',
+      title: 'Built around your role',
+      subtitle: 'Choose a role to see how the research workflow fits your day.',
+      usageCloud: const _UseCasesCloud(),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth < 560
+              ? 1
+              : constraints.maxWidth < 900
+              ? 2
+              : 4;
+          final width = (constraints.maxWidth - (columns - 1) * 14) / columns;
+          return Wrap(
+            spacing: 14,
+            runSpacing: 14,
+            children: personas
+                .map(
+                  (persona) => SizedBox(
+                    width: width,
+                    child: _PersonaCard(
+                      icon: persona.$1,
+                      title: persona.$2,
+                      description: persona.$3,
+                      tag: persona.$4,
+                    ),
+                  ),
+                )
+                .toList(),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _PersonaCard extends StatefulWidget {
+  final IconData icon;
+  final String title;
+  final String description;
+  final String tag;
+
+  const _PersonaCard({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.tag,
+  });
+
+  @override
+  State<_PersonaCard> createState() => _PersonaCardState();
+}
+
+class _PersonaCardState extends State<_PersonaCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        height: 245,
+        padding: const EdgeInsets.all(22),
+        transform: _hovered
+            ? (Matrix4.identity()..translateByDouble(0, -8, 0, 1))
+            : Matrix4.identity(),
+        decoration: BoxDecoration(
+          gradient: _hovered
+              ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFFFFFFFF), Color(0xFFEAFBFA)],
+                )
+              : null,
+          color: _hovered ? null : _surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: _hovered ? _blue.withValues(alpha: 0.55) : _border,
+          ),
+          boxShadow: _hovered
+              ? [
+                  BoxShadow(
+                    color: _blue.withValues(alpha: 0.16),
+                    blurRadius: 30,
+                    offset: const Offset(0, 16),
+                  ),
+                ]
+              : const [],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: _hovered
+                    ? _purple.withValues(alpha: 0.14)
+                    : _blue.withValues(alpha: 0.11),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(
+                widget.icon,
+                color: _hovered ? _purple : _blueLight,
+                size: 23,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              widget.title,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+            const SizedBox(height: 9),
+            Text(
+              widget.description,
+              style: const TextStyle(color: _muted, height: 1.5, fontSize: 12),
+            ),
+            const Spacer(),
+            Text(
+              widget.tag.toUpperCase(),
+              style: TextStyle(
+                color: _hovered ? _purple : _blue,
+                fontSize: 10,
+                letterSpacing: 1,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _UseCasesCloud extends StatefulWidget {
+  const _UseCasesCloud();
+
+  @override
+  State<_UseCasesCloud> createState() => _UseCasesCloudState();
+}
+
+class _UseCasesCloudState extends State<_UseCasesCloud> {
+  int _selected = 0;
+
+  static const _uses = [
     (
-      'Searching the web',
-      'Finding relevant pages and evidence for your question.',
-      Icons.travel_explore_rounded,
+      'Compare options',
+      'Evaluate alternatives using consistent evidence and trade-offs.',
+      Icons.compare_arrows_rounded,
     ),
     (
-      'Checking relevance',
-      'Reviewing the gathered information for useful context.',
+      'Plan a project',
+      'Turn a broad idea into a researched roadmap and key decisions.',
+      Icons.route_rounded,
+    ),
+    (
+      'Learn a topic',
+      'Build a clear explanation from reliable sources at your pace.',
+      Icons.school_rounded,
+    ),
+    (
+      'Prepare a brief',
+      'Create a focused summary for a meeting, report, or presentation.',
+      Icons.description_rounded,
+    ),
+    (
+      'Validate a claim',
+      'Check important statements across multiple trusted sources.',
       Icons.fact_check_rounded,
     ),
     (
-      'Building your report',
-      'Organizing findings into clear, connected insights.',
-      Icons.auto_awesome_rounded,
+      'Explore a market',
+      'Understand trends, competitors, risks, and opportunities.',
+      Icons.insights_rounded,
     ),
   ];
+
   @override
-  Widget build(BuildContext context) => _PageFrame(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _PageHeading(
-          eyebrow: 'LIVE RESEARCH WORKFLOW',
-          title: 'Your research is in motion.',
-          subtitle: 'Here is the process your question moves through before the report is ready.',
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 28),
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF111827), Color(0xFF312E81)],
         ),
-        const SizedBox(height: 22),
-        _Panel(
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 760;
+          final cloud = Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (var index = 0; index < _uses.length; index++)
+                MouseRegion(
+                  onEnter: (_) => setState(() => _selected = index),
+                  child: GestureDetector(
+                    onTap: () => setState(() => _selected = index),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _selected == index
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: _selected == index
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.18),
+                        ),
+                      ),
+                      child: Text(
+                        _uses[index].$1,
+                        style: TextStyle(
+                          color: _selected == index ? _purple : Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+          final details = AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            child: Row(
+              key: ValueKey(_selected),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: _blueLight.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(_uses[_selected].$3, color: _blueLight, size: 21),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _uses[_selected].$1,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _uses[_selected].$2,
+                        style: const TextStyle(
+                          color: Color(0xFFCBD5E1),
+                          height: 1.45,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+          if (compact) {
+            return Column(
+              children: [cloud, const SizedBox(height: 22), details],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(flex: 6, child: cloud),
+              const SizedBox(width: 30),
+              Expanded(flex: 4, child: details),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ArchitectureSection extends StatelessWidget {
+  const _ArchitectureSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      eyebrow: 'SEE HOW IT WORKS',
+      title: 'Inside the research helper',
+      subtitle: 'Follow the simple journey from a question to a clear answer.',
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth < 760 ? 1 : 2;
+          final width = (constraints.maxWidth - (columns - 1) * 16) / columns;
+          return Wrap(
+            spacing: 16,
+            runSpacing: 16,
+            children: [
+              SizedBox(
+                width: width,
+                child: const _ArchitectureCard(
+                  index: '01',
+                  title: 'Our Helpful Tools',
+                  eyebrow: 'WHAT WE USE',
+                  description:
+                      'We use search, page reading, and AI to work together.',
+                  preview: _ToolNetworkPreview(),
+                ),
+              ),
+              SizedBox(
+                width: width,
+                child: const _ArchitectureCard(
+                  index: '02',
+                  title: 'How We Read Web Pages',
+                  eyebrow: 'HOW WE FIND FACTS',
+                  description: 'We remove ads and clutter, then keep the most helpful facts.',
+                  preview: _ScrapingPreview(),
+                ),
+              ),
+              SizedBox(
+                width: width,
+                child: const _ArchitectureCard(
+                  index: '03',
+                  title: 'How the Helper Thinks',
+                  eyebrow: 'HOW IT SOLVES THE QUESTION',
+                  description: 'It breaks the question into parts, checks facts, and explains the answer.',
+                  preview: _AgentLoopPreview(),
+                ),
+              ),
+              SizedBox(
+                width: width,
+                child: const _ArchitectureCard(
+                  index: '04',
+                  title: 'How Your Report Is Made',
+                  eyebrow: 'HOW THE ANSWER IS WRITTEN',
+                  description: 'The facts are arranged into easy-to-read numbered points.',
+                  preview: _ReportPreview(),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ArchitectureCard extends StatelessWidget {
+  final String index;
+  final String title;
+  final String eyebrow;
+  final String description;
+  final Widget preview;
+
+  const _ArchitectureCard({
+    required this.index,
+    required this.title,
+    required this.eyebrow,
+    required this.description,
+    required this.preview,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 500,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: _surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                index,
+                style: const TextStyle(
+                  color: _blueLight,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                eyebrow,
+                style: const TextStyle(
+                  color: _muted,
+                  fontSize: 10,
+                  letterSpacing: 1.1,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            description,
+            style: const TextStyle(color: _muted, height: 1.45, fontSize: 12),
+          ),
+          const SizedBox(height: 18),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(13),
+              child: Container(
+                width: double.infinity,
+                color: const Color(0xFF0A1020),
+                padding: const EdgeInsets.all(14),
+                // To use an asset GIF, replace `preview` with
+                // `Image.asset('assets/workflow.gif', fit: BoxFit.cover)`.
+                child: preview,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+abstract class _LoopingPreview extends StatefulWidget {
+  const _LoopingPreview();
+}
+
+abstract class _LoopingPreviewState<T extends _LoopingPreview> extends State<T>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 4),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+}
+
+class _ToolNetworkPreview extends _LoopingPreview {
+  const _ToolNetworkPreview();
+
+  @override
+  State<_ToolNetworkPreview> createState() => _ToolNetworkPreviewState();
+}
+
+class _ToolNetworkPreviewState
+    extends _LoopingPreviewState<_ToolNetworkPreview> {
+  @override
+  Widget build(BuildContext context) {
+    const nodes = [
+      ('Live Web Search', Icons.travel_explore),
+      ('DOM Scraper', Icons.code_rounded),
+      ('Knowledge Parser', Icons.schema_rounded),
+      ('Synthesis LLM', Icons.auto_awesome_rounded),
+    ];
+
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, child) {
+        final pulse = controller.value * 2 * math.pi;
+        return Stack(
+          children: [
+            for (var i = 0; i < nodes.length; i++)
+              Positioned(
+                left: i.isEven ? 0 : null,
+                right: i.isOdd ? 0 : null,
+                top: 20 + i * 60,
+                child: _ToolNode(
+                  label: nodes[i].$1,
+                  icon: nodes[i].$2,
+                  active: ((controller.value * 4).floor() % 4) == i,
+                ),
+              ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 107,
+              child: Center(
+                child: Container(
+                  width: 94,
+                  height: 94,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _blue.withValues(alpha: 0.12),
+                    border: Border.all(
+                      color: _blue.withValues(
+                        alpha: 0.4 + (0.3 * (1 + math.sin(pulse)) / 2),
+                      ),
+                      width: 2,
+                    ),
+                  ),
+                  child: const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.hub_outlined, color: _blueLight),
+                      SizedBox(height: 4),
+                      Text(
+                        'Research\nAgent',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              right: 18,
+              bottom: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                decoration: BoxDecoration(
+                  color: _emerald.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _emerald.withValues(alpha: 0.3)),
+                ),
+                child: const Text(
+                  '● API Connected',
+                  style: TextStyle(
+                    color: _emerald,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ToolNode extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool active;
+
+  const _ToolNode({
+    required this.label,
+    required this.icon,
+    required this.active,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 240),
+      width: 128,
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+      decoration: BoxDecoration(
+        color: active ? _blue.withValues(alpha: 0.13) : _surface,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: active ? _blueLight : _border),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: active ? _blueLight : _muted),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: active ? _white : _muted,
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScrapingPreview extends _LoopingPreview {
+  const _ScrapingPreview();
+
+  @override
+  State<_ScrapingPreview> createState() => _ScrapingPreviewState();
+}
+
+class _ScrapingPreviewState extends _LoopingPreviewState<_ScrapingPreview> {
+  static const _lines = [
+    '> discover_sources("EV battery")',
+    '<div class="noise">advertisement...</div>',
+    '> remove_boilerplate()',
+    'Clean text: supply chain capacity...',
+    '> chunk_text(tokens=512)',
+    '[evidence] 2026 production forecast',
+    '> score_relevance()  0.94',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, child) {
+        final offset = (controller.value * _lines.length).floor();
+        return Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF070D19),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: _border),
+          ),
+          padding: const EdgeInsets.all(13),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const _SmallLabel('CURRENT RESEARCH QUESTION'),
-              const SizedBox(height: 8),
-              Text(
-                query,
-                style: const TextStyle(
-                  color: _ink,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
+              Row(
+                children: [
+                  for (final color in [
+                    Color(0xFFEF4444),
+                    Color(0xFFF59E0B),
+                    Color(0xFF10B981),
+                  ])
+                    Container(
+                      width: 7,
+                      height: 7,
+                      margin: const EdgeInsets.only(right: 5),
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  const Spacer(),
+                  const Text(
+                    'scraper.log',
+                    style: TextStyle(
+                      color: _muted,
+                      fontSize: 9,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              for (var i = 0; i < 7; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    _lines[(i + offset) % _lines.length],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: i == 3 || i == 6 ? _blueLight : _muted,
+                      fontSize: 9,
+                      height: 1.25,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ),
+              const Spacer(),
+              LinearProgressIndicator(
+                value: controller.value,
+                minHeight: 3,
+                color: _blue,
+                backgroundColor: _border,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AgentLoopPreview extends _LoopingPreview {
+  const _AgentLoopPreview();
+
+  @override
+  State<_AgentLoopPreview> createState() => _AgentLoopPreviewState();
+}
+
+class _AgentLoopPreviewState extends _LoopingPreviewState<_AgentLoopPreview> {
+  static const _stages = [
+    'Decompose Query',
+    'Fetch & Scrape',
+    'Cross-Verify',
+    'Synthesize',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, child) {
+        final active = (controller.value * _stages.length).floor();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'AGENT REASONING LOOP',
+              style: TextStyle(
+                color: _muted,
+                fontSize: 9,
+                letterSpacing: 1,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 18),
+            for (var i = 0; i < _stages.length; i++) ...[
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 11,
+                ),
+                decoration: BoxDecoration(
+                  color: i == active ? _blue.withValues(alpha: 0.16) : _surface,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: i == active ? _blueLight : _border),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: i <= active
+                            ? _blue.withValues(alpha: 0.16)
+                            : Colors.transparent,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: i <= active ? _blueLight : _muted,
+                        ),
+                      ),
+                      child: Icon(
+                        i < active
+                            ? Icons.check_rounded
+                            : Icons.circle_outlined,
+                        size: 12,
+                        color: i <= active ? _blueLight : _muted,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      _stages[i],
+                      style: TextStyle(
+                        color: i == active ? _white : _muted,
+                        fontSize: 11,
+                        fontWeight: i == active
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 25),
-              for (var i = 0; i < stages.length; i++)
-                _WorkflowStage(
-                  number: i + 1,
-                  title: stages[i].$1,
-                  detail: stages[i].$2,
-                  icon: stages[i].$3,
-                  active: step == i,
-                  done: step > i,
-                  last: i == stages.length - 1,
+              if (i < _stages.length - 1)
+                Container(
+                  width: 1,
+                  height: 11,
+                  margin: const EdgeInsets.only(left: 22),
+                  color: i < active ? _blue : _border,
                 ),
-              const SizedBox(height: 10),
+            ],
+            const Spacer(),
+            LinearProgressIndicator(
+              value: controller.value,
+              minHeight: 4,
+              color: _blue,
+              backgroundColor: _border,
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ReportPreview extends _LoopingPreview {
+  const _ReportPreview();
+
+  @override
+  State<_ReportPreview> createState() => _ReportPreviewState();
+}
+
+class _ReportPreviewState extends _LoopingPreviewState<_ReportPreview> {
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, child) {
+        final visible = (controller.value * 4).floor();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(
+                color: _blue.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text(
+                'RESEARCH QUESTION',
+                style: TextStyle(
+                  color: _blueLight,
+                  fontSize: 8,
+                  letterSpacing: 1,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 11),
+            Container(
+              height: 9,
+              width: 190,
+              decoration: BoxDecoration(
+                color: _muted.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(5),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              height: 9,
+              width: 145,
+              decoration: BoxDecoration(
+                color: _muted.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(5),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'RESEARCH HIGHLIGHTS',
+              style: TextStyle(
+                color: _muted,
+                fontSize: 8,
+                letterSpacing: 1,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            for (var i = 0; i < 3; i++)
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 250),
+                opacity: visible > i ? 1 : 0,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _HighlightRow(
+                    number: '${i + 1}'.padLeft(2, '0'),
+                    text: i == 0
+                        ? 'Evidence supports a clear intervention'
+                        : i == 1
+                        ? 'Cross-source findings converge'
+                        : 'Decision implications are conclusive',
+                  ),
+                ),
+              ),
+            const Spacer(),
+            Row(
+              children: [
+                const Icon(
+                  Icons.check_circle_outline,
+                  size: 13,
+                  color: _emerald,
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  visible >= 3 ? 'Final render complete' : 'Synthesizing...',
+                  style: const TextStyle(
+                    color: _emerald,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _HighlightRow extends StatelessWidget {
+  final String number;
+  final String text;
+
+  const _HighlightRow({required this.number, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: _surface,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: _border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            number,
+            style: const TextStyle(
+              color: _blueLight,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(color: _muted, fontSize: 10),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClosingSection extends StatelessWidget {
+  final VoidCallback onStart;
+
+  const _ClosingSection({required this.onStart});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 30, 20, 80),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1140),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 38),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFE0F7F7), Color(0xFFF1EBFF)],
+              ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: _border),
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final stacked = constraints.maxWidth < 650;
+                final text = Column(
+                  crossAxisAlignment: stacked
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Ready to learn something new?',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Ask a question and let the helper find and explain the facts.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: _muted),
+                    ),
+                  ],
+                );
+                final button = FilledButton.icon(
+                  onPressed: onStart,
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                  label: const Text('Start Learning'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _blue,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 17,
+                    ),
+                  ),
+                );
+                if (stacked) {
+                  return Column(
+                    children: [text, const SizedBox(height: 22), button],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: text),
+                    button,
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Footer extends StatelessWidget {
+  final VoidCallback onHome;
+  final VoidCallback onResearch;
+  final VoidCallback onAbout;
+  final VoidCallback onHistory;
+
+  const _Footer({
+    required this.onHome,
+    required this.onResearch,
+    required this.onAbout,
+    required this.onHistory,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: _border)),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1140),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 20,
+            runSpacing: 16,
+            children: [
+              const _Brand(),
+              Wrap(
+                spacing: 22,
+                children: [
+                  TextButton(
+                    onPressed: onHome,
+                    child: const Text(
+                      'Home',
+                      style: TextStyle(color: _muted, fontSize: 12),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: onResearch,
+                    child: const Text(
+                      'Research',
+                      style: TextStyle(color: _muted, fontSize: 12),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: onHistory,
+                    child: const Text(
+                      'History',
+                      style: TextStyle(color: _purple, fontSize: 12),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: onAbout,
+                    child: const Text(
+                      'About',
+                      style: TextStyle(color: _muted, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
               const Text(
-                'This screen reflects the agent stages while the backend request is running. Individual node events are not streamed by the current API.',
+                '© 2026 Research Agent',
                 style: TextStyle(color: _muted, fontSize: 11),
               ),
             ],
           ),
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
-class _WorkflowStage extends StatelessWidget {
-  final int number;
-  final String title;
-  final String detail;
-  final IconData icon;
-  final bool active;
-  final bool done;
-  final bool last;
-  const _WorkflowStage({
-    required this.number,
-    required this.title,
-    required this.detail,
-    required this.icon,
-    required this.active,
-    required this.done,
-    required this.last,
+class _MobileNavigation extends StatelessWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
+
+  const _MobileNavigation({
+    required this.selectedIndex,
+    required this.onDestinationSelected,
   });
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 20),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Column(
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: done
-                    ? _aqua.withValues(alpha: .15)
-                    : active
-                    ? _lavender
-                    : _mist,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: done
-                      ? _aqua
-                      : active
-                      ? _purple
-                      : _line,
-                  width: 1.5,
+  Widget build(BuildContext context) {
+    return NavigationBar(
+      backgroundColor: _surface,
+      indicatorColor: _blue.withValues(alpha: 0.16),
+      height: 68,
+      selectedIndex: selectedIndex,
+      onDestinationSelected: onDestinationSelected,
+      destinations: const [
+        NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+        NavigationDestination(
+          icon: Icon(Icons.search_rounded),
+          label: 'Research',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.timeline_rounded),
+          label: 'Workflow',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.account_tree_outlined),
+          label: 'Architecture',
+        ),
+      ],
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  final String eyebrow;
+  final String title;
+  final String subtitle;
+  final Widget child;
+  final Widget? usageCloud;
+
+  const _Section({
+    required this.eyebrow,
+    required this.title,
+    required this.subtitle,
+    required this.child,
+    this.usageCloud,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 82),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1140),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _MicroLabel(eyebrow),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 31,
+                  letterSpacing: -0.7,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              child: Icon(
-                done ? Icons.check_rounded : icon,
-                color: done
-                    ? _aquaDark
-                    : active
-                    ? _purple
-                    : _muted,
-                size: 20,
+              const SizedBox(height: 10),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  color: _muted,
+                  fontSize: 14,
+                  height: 1.55,
+                ),
               ),
-            ),
-            if (!last)
-              Container(width: 2, height: 40, color: done ? _aqua : _line),
-          ],
+              const SizedBox(height: 30),
+              child,
+              ?usageCloud,
+            ],
+          ),
         ),
-        const SizedBox(width: 15),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 2),
+      ),
+    );
+  }
+}
+
+class _MicroLabel extends StatelessWidget {
+  final String label;
+
+  const _MicroLabel(this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: const TextStyle(
+        color: _blueLight,
+        fontSize: 11,
+        letterSpacing: 1.2,
+        fontWeight: FontWeight.w800,
+      ),
+    );
+  }
+}
+
+class ResearchResultStore {
+  static Map<String, dynamic>? result;
+}
+
+class ReportPage extends StatelessWidget {
+  final Map<String, dynamic> result;
+
+  const ReportPage({super.key, required this.result});
+
+  @override
+  Widget build(BuildContext context) {
+    final highlights = _asList(result['research_highlights']);
+    final sources = _asList(result['sources']);
+    final report = result['report']?.toString() ?? '';
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Research Report'),
+        backgroundColor: _canvas,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: _white,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 28, 20, 60),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                const _MicroLabel('RESEARCH RESULTS'),
+                const SizedBox(height: 12),
+                Text(
+                  result['query']?.toString() ?? 'Untitled research',
+                  style: const TextStyle(
+                    fontSize: 28,
+                    height: 1.25,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          color: active || done ? _ink : _muted,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
-                      ),
+                    _MetadataPill(
+                      label:
+                          'REPORT STYLE: ${result['report_style']?.toString().toUpperCase() ?? 'CONCLUSIVE'}',
+                      color: _purple,
                     ),
-                    if (active) const _Tag(text: 'IN PROGRESS', color: _purple),
-                    if (done) const _Tag(text: 'DONE', color: _aquaDark),
+                    const _MetadataPill(
+                      label: 'SOURCE-GROUNDING ENABLED',
+                      color: _emerald,
+                    ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  detail,
-                  style: const TextStyle(color: _muted, fontSize: 12),
+                const SizedBox(height: 30),
+                const Text(
+                  'Research Highlights',
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 14),
+                if (highlights.isEmpty)
+                  const _ContentPanel(
+                    child: Text(
+                      'No highlights were returned for this research.',
+                      style: TextStyle(color: _muted),
+                    ),
+                  )
+                else
+                  for (final (index, highlight) in highlights.indexed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _ReportHighlight(
+                        number: '${index + 1}'.padLeft(2, '0'),
+                        text: highlight.toString(),
+                      ),
+                    ),
+                const SizedBox(height: 28),
+                const Text(
+                  'Full Research Report',
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 14),
+                _ContentPanel(
+                  child: report.isEmpty
+                      ? const Text(
+                          'No full report was returned for this research.',
+                          style: TextStyle(color: _muted),
+                        )
+                      : _ReportMarkdown(report: report),
+                ),
+                const SizedBox(height: 28),
+                const Text(
+                  'Sources',
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 14),
+                _ContentPanel(
+                  child: sources.isEmpty
+                      ? const Text(
+                          'No sources were returned.',
+                          style: TextStyle(color: _muted),
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: sources.map((source) {
+                            final item = source is Map ? source : {};
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: SelectableText(
+                                item['url']?.toString() ??
+                                    item['title']?.toString() ??
+                                    source.toString(),
+                                style: const TextStyle(
+                                  color: _purple,
+                                  height: 1.45,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
                 ),
               ],
             ),
           ),
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
-class ResearchWorksScreen extends StatefulWidget {
-  final ValueChanged<Map<String, dynamic>> onOpen;
-  const ResearchWorksScreen({super.key, required this.onOpen});
-  @override
-  State<ResearchWorksScreen> createState() => _ResearchWorksScreenState();
-}
+class _ReportMarkdown extends StatelessWidget {
+  final String report;
 
-class _ResearchWorksScreenState extends State<ResearchWorksScreen> {
-  int _offset = 0;
-  HistoryPageData? _data;
-  bool _loading = true;
-  String? _error;
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final d = await ApiService.getHistory(limit: 8, offset: _offset);
-      if (mounted)
-        setState(() {
-          _data = d;
-          _loading = false;
-        });
-    } catch (e) {
-      if (mounted)
-        setState(() {
-          _error = e.toString();
-          _loading = false;
-        });
-    }
-  }
+  const _ReportMarkdown({required this.report});
 
   @override
-  Widget build(BuildContext context) => _PageFrame(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _PageHeading(
-          eyebrow: 'YOUR LIBRARY',
-          title: 'Research works',
-          subtitle: 'Every question you have explored, gathered in one place.',
+  Widget build(BuildContext context) {
+    return MarkdownBody(
+      data: report,
+      selectable: true,
+      extensionSet: md.ExtensionSet.gitHubFlavored,
+      styleSheet: MarkdownStyleSheet(
+        h1: const TextStyle(
+          color: _white,
+          fontSize: 28,
+          height: 1.25,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.5,
         ),
-        const SizedBox(height: 20),
-        if (_loading)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.all(50),
-              child: CircularProgressIndicator(color: _purple),
-            ),
-          )
-        else if (_error != null)
-          _SectionHint(
-            icon: Icons.cloud_off_rounded,
-            title: 'Could not load your research',
-            body: _error!,
-          )
-        else if (_data!.items.isEmpty)
-          const _SectionHint(
-            icon: Icons.folder_open_rounded,
-            title: 'Your library is ready',
-            body: 'Start a research session and your saved work will appear here.',
-          )
-        else ...[
-          Row(
-            children: [
-              Text(
-                '${_data!.total} saved reports',
-                style: const TextStyle(
-                  color: _muted,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const Spacer(),
-              IconButton(
-                onPressed: _load,
-                icon: const Icon(Icons.refresh_rounded),
-              ),
-            ],
-          ),
-          LayoutBuilder(
-            builder: (context, c) {
-              final cols = c.maxWidth < 560
-                  ? 1
-                  : c.maxWidth < 900
-                  ? 2
-                  : 3;
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _data!.items.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cols,
-                  crossAxisSpacing: 13,
-                  mainAxisSpacing: 13,
-                  childAspectRatio: cols == 1 ? 2.6 : 1.35,
-                ),
-                itemBuilder: (context, i) {
-                  final item = _data!.items[i] as Map;
-                  final query = item['query']?.toString() ?? 'Research report';
-                  final style = item['report_style']?.toString() ?? 'Research';
-                  final report = item['report']?.toString() ?? '';
-                  final highlights =
-                      (item['highlights'] as List? ??
-                              item['research_highlights'] as List? ??
-                              [])
-                          .toList();
-                  final sources = (item['sources'] as List? ?? []).toList();
-                  final date =
-                      item['created_at']?.toString().split('T').first ?? '';
-                  return _ReportLibraryCard(
-                    query: query,
-                    style: style,
-                    date: date,
-                    onTap: () => widget.onOpen({
-                      'query': query,
-                      'report_style': style,
-                      'report': report,
-                      'research_highlights': highlights,
-                      'sources': sources,
-                    }),
-                  );
-                },
-              );
-            },
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                onPressed: _offset == 0
-                    ? null
-                    : () {
-                        _offset = (_offset - 8).clamp(0, 100000).toInt();
-                        _load();
-                      },
-                icon: const Icon(Icons.chevron_left),
-              ),
-              Text(
-                '${(_offset ~/ 8) + 1}',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              IconButton(
-                onPressed: _offset + 8 >= _data!.total
-                    ? null
-                    : () {
-                        _offset += 8;
-                        _load();
-                      },
-                icon: const Icon(Icons.chevron_right),
-              ),
-            ],
-          ),
-        ],
-      ],
-    ),
-  );
+        h2: const TextStyle(
+          color: _purple,
+          fontSize: 20,
+          height: 1.35,
+          fontWeight: FontWeight.w800,
+        ),
+        h3: const TextStyle(
+          color: _blue,
+          fontSize: 17,
+          fontWeight: FontWeight.w800,
+        ),
+        p: const TextStyle(color: _white, fontSize: 14, height: 1.75),
+        strong: const TextStyle(color: _white, fontWeight: FontWeight.w800),
+        blockquote: const TextStyle(
+          color: _muted,
+          fontSize: 14,
+          height: 1.65,
+          fontStyle: FontStyle.italic,
+        ),
+        blockquoteDecoration: BoxDecoration(
+          color: _surfaceRaised,
+          borderRadius: BorderRadius.circular(12),
+          border: const Border(left: BorderSide(color: _purple, width: 4)),
+        ),
+        tableHead: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+        ),
+        tableBody: const TextStyle(color: _white, fontSize: 12, height: 1.55),
+        tableHeadAlign: TextAlign.left,
+        tableBorder: TableBorder.all(color: _border, width: 1),
+        tableColumnWidth: const IntrinsicColumnWidth(),
+        tableCellsPadding: const EdgeInsets.all(12),
+        tableCellsDecoration: const BoxDecoration(color: _surface),
+        listIndent: 22,
+        code: const TextStyle(
+          color: _white,
+          fontFamily: 'monospace',
+          fontSize: 12,
+          height: 1.55,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: const Color(0xFF111827),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _purple.withValues(alpha: 0.35)),
+        ),
+        codeblockPadding: const EdgeInsets.all(16),
+        horizontalRuleDecoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: _border, width: 1)),
+        ),
+      ),
+      builders: {'code': _MermaidBuilder()},
+    );
+  }
 }
 
-class _ReportLibraryCard extends StatelessWidget {
-  final String query;
-  final String style;
-  final String date;
-  final VoidCallback onTap;
-  const _ReportLibraryCard({
-    required this.query,
-    required this.style,
-    required this.date,
-    required this.onTap,
-  });
+class _MermaidBuilder extends MarkdownElementBuilder {
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(19),
-    child: _Panel(
+  Widget? visitElementAfter(element, preferredStyle) {
+    if (element.attributes['class'] != 'language-mermaid') {
+      return Text(element.textContent, style: preferredStyle);
+    }
+
+    final diagram = element.textContent.trim();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF111827), Color(0xFF312E81)],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _blueLight.withValues(alpha: 0.35)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
-              const _Tag(text: 'RESEARCH REPORT', color: _purple),
-              const Spacer(),
-              const Icon(Icons.north_east_rounded, color: _aquaDark, size: 18),
-            ],
-          ),
-          const SizedBox(height: 15),
-          Expanded(
-            child: Text(
-              query,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: _ink,
-                fontWeight: FontWeight.w800,
-                fontSize: 15,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
+              Icon(Icons.account_tree_rounded, color: _blueLight, size: 18),
+              SizedBox(width: 8),
               Text(
-                style,
-                style: const TextStyle(
-                  color: _purple,
+                'WORKFLOW',
+                style: TextStyle(
+                  color: _blueLight,
                   fontSize: 11,
+                  letterSpacing: 1.2,
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              const Spacer(),
-              Text(date, style: const TextStyle(color: _muted, fontSize: 10)),
             ],
           ),
-        ],
-      ),
-    ),
-  );
-}
-
-class ReportsEmptyScreen extends StatelessWidget {
-  final VoidCallback onResearch;
-  const ReportsEmptyScreen({super.key, required this.onResearch});
-  @override
-  Widget build(BuildContext context) => _PageFrame(
-    child: Column(
-      children: [
-        const SizedBox(height: 80),
-        const Icon(Icons.auto_stories_rounded, size: 65, color: _purple),
-        const SizedBox(height: 18),
-        const Text(
-          'Your reports will live here',
-          style: TextStyle(
-            color: _ink,
-            fontWeight: FontWeight.w900,
-            fontSize: 24,
+          const SizedBox(height: 14),
+          Text(
+            diagram,
+            style: const TextStyle(
+              color: Colors.white,
+              fontFamily: 'monospace',
+              fontSize: 12,
+              height: 1.6,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Run your first research session to create a report.',
-          style: TextStyle(color: _muted),
-        ),
-        const SizedBox(height: 20),
-        FilledButton(
-          onPressed: onResearch,
-          child: const Text('Start researching'),
-        ),
-      ],
-    ),
-  );
-}
-
-class ReportScreen extends StatefulWidget {
-  final Map<String, dynamic> result;
-  final VoidCallback onBack;
-  const ReportScreen({super.key, required this.result, required this.onBack});
-  @override
-  State<ReportScreen> createState() => _ReportScreenState();
-}
-
-class _ReportScreenState extends State<ReportScreen> {
-  final _controller = PageController();
-  int _step = 0;
-  List<String> get _cards {
-    final h = (widget.result['research_highlights'] as List? ?? [])
-        .map((e) => e.toString())
-        .toList();
-    final report = widget.result['report']?.toString() ?? '';
-    final parts = <String>[];
-    if (h.isNotEmpty) parts.addAll(h);
-    if (parts.isEmpty && report.isNotEmpty) {
-      final chunks = report
-          .split(RegExp(r'(?=\n#{1,3}\\s)'))
-          .where((e) => e.trim().isNotEmpty)
-          .toList();
-      parts.addAll(chunks);
-    }
-    if (parts.isEmpty)
-      parts.add(
-        'The research report is ready. Open the full report below to explore the findings.',
-      );
-    return parts;
-  }
-
-  String get _fullText =>
-      'QUESTION\n${widget.result['query'] ?? ''}\n\n${widget.result['report'] ?? ''}\n\nSOURCES\n${(widget.result['sources'] as List? ?? []).join('\n')}';
-  Future<Uint8List> _pdfBytes() async {
-    final doc = pw.Document();
-    doc.addPage(
-      pw.MultiPage(
-        build: (context) => [
-          pw.Text(
-            'Researchly | Research Report',
-            style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
-          ),
-          pw.SizedBox(height: 12),
-          pw.Text('Research question: ${widget.result['query'] ?? ''}'),
-          pw.SizedBox(height: 16),
-          pw.Text(widget.result['report']?.toString() ?? 'No report content'),
-          pw.SizedBox(height: 16),
-          pw.Text(
-            'Sources',
-            style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
-          ),
-          ...((widget.result['sources'] as List? ?? []).map(
-            (s) =>
-                pw.Text(s.toString(), style: const pw.TextStyle(fontSize: 9)),
-          )),
         ],
       ),
     );
-    return doc.save();
   }
+}
 
-  Future<void> _download() async {
-    try {
-      await Printing.layoutPdf(
-        onLayout: (_) => _pdfBytes(),
-        name: 'research-report.pdf',
-      );
-    } catch (e) {
-      if (mounted) _message('PDF export failed: $e');
-    }
-  }
+class HistoryPage extends StatefulWidget {
+  const HistoryPage({super.key});
 
-  Future<void> _share() async {
-    try {
-      await SharePlus.instance.share(
-        ShareParams(title: 'Research report', text: _fullText),
-      );
-    } catch (e) {
-      if (mounted) _message('Share failed: $e');
-    }
-  }
-
-  void _message(String m) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  State<HistoryPage> createState() => _HistoryPageState();
+}
+
+class _HistoryPageState extends State<HistoryPage> {
+  static const int _pageSize = 5;
+
+  late Future<HistoryPageData> _historyFuture;
+  int _offset = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _historyFuture = ApiService.getHistory(limit: _pageSize, offset: _offset);
+  }
+
+  void _refresh() {
+    setState(
+      () => _historyFuture = ApiService.getHistory(
+        limit: _pageSize,
+        offset: _offset,
+      ),
+    );
+  }
+
+  void _changePage(int direction) {
+    final nextOffset = _offset + direction * _pageSize;
+    if (nextOffset < 0) return;
+    if (nextOffset == _offset) return;
+    setState(() {
+      _offset = nextOffset;
+      _historyFuture = ApiService.getHistory(limit: _pageSize, offset: _offset);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final cards = _cards;
-    final report = widget.result['report']?.toString() ?? '';
-    return _PageFrame(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              TextButton.icon(
-                onPressed: widget.onBack,
-                icon: const Icon(Icons.arrow_back_rounded),
-                label: const Text('Research works'),
-              ),
-              const Spacer(),
-              OutlinedButton.icon(
-                onPressed: _share,
-                icon: const Icon(Icons.share_outlined),
-                label: const Text('Share'),
-              ),
-              const SizedBox(width: 8),
-              FilledButton.icon(
-                onPressed: _download,
-                icon: const Icon(Icons.download_rounded),
-                label: const Text('Download PDF'),
-                style: FilledButton.styleFrom(backgroundColor: _purple),
-              ),
-            ],
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Research History'),
+        backgroundColor: _canvas,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: _white,
+        actions: [
+          IconButton(
+            tooltip: 'Refresh history',
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh_rounded),
           ),
-          const SizedBox(height: 15),
-          const _SmallLabel('YOUR RESEARCH REPORT'),
-          const SizedBox(height: 8),
-          Text(
-            widget.result['query']?.toString() ?? 'Research report',
-            style: const TextStyle(
-              color: _ink,
-              fontWeight: FontWeight.w900,
-              fontSize: 26,
-              height: 1.2,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [_lavender, Color(0xFFE2FAF8)],
-              ),
-              borderRadius: BorderRadius.circular(20),
-            ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 32, 20, 60),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.auto_awesome_rounded, color: _purple),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'INSIGHTS, ONE STEP AT A TIME',
-                      style: TextStyle(
-                        color: _purple,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 10,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '${_step + 1} / ${cards.length}',
-                      style: const TextStyle(
-                        color: _muted,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
+                const _MicroLabel('SAVED RESEARCH'),
+                const SizedBox(height: 12),
+                const Text(
+                  'Your research history',
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
                 ),
-                const SizedBox(height: 15),
-                SizedBox(
-                  height: 205,
-                  child: PageView.builder(
-                    controller: _controller,
-                    itemCount: cards.length,
-                    onPageChanged: (v) => setState(() => _step = v),
-                    itemBuilder: (context, i) => AnimatedPadding(
-                      duration: const Duration(milliseconds: 300),
-                      padding: EdgeInsets.only(right: i == _step ? 0 : 12),
-                      child: Container(
-                        padding: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(
-                          color: _white,
-                          borderRadius: BorderRadius.circular(17),
-                          boxShadow: [
-                            BoxShadow(
-                              color: _purple.withValues(alpha: .07),
-                              blurRadius: 18,
-                              offset: const Offset(0, 7),
-                            ),
-                          ],
+                const SizedBox(height: 8),
+                const Text(
+                  'Review previous questions, report styles, and generated findings.',
+                  style: TextStyle(color: _muted, height: 1.5),
+                ),
+                const SizedBox(height: 28),
+                FutureBuilder<HistoryPageData>(
+                  future: _historyFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(48),
+                          child: CircularProgressIndicator(),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'INSIGHT ${i + 1}',
-                              style: const TextStyle(
-                                color: _aquaDark,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 10,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Expanded(
-                              child: SingleChildScrollView(
-                                child: Text(
-                                  cards[i],
-                                  style: const TextStyle(
-                                    color: _ink,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.55,
+                      );
+                    }
+                    if (snapshot.hasError) {
+                      return _ContentPanel(
+                        child: Text(
+                          'Unable to load history: ${snapshot.error}',
+                          style: const TextStyle(color: Colors.redAccent),
+                        ),
+                      );
+                    }
+                    final page = snapshot.data;
+                    final items = page?.items ?? [];
+                    if (items.isEmpty) {
+                      return const _ContentPanel(
+                        child: Text(
+                          'No research history found yet.',
+                          style: TextStyle(color: _muted),
+                        ),
+                      );
+                    }
+                    final total = page?.total ?? 0;
+                    final hasNext = total > 0
+                        ? _offset + items.length < total
+                        : items.length == _pageSize;
+                    final pageNumber = (_offset ~/ _pageSize) + 1;
+                    final pageCount = total > 0
+                        ? (total / _pageSize).ceil()
+                        : pageNumber + (hasNext ? 1 : 0);
+                    return Column(
+                      children: [
+                        ...items.map((item) {
+                          final entry = item is Map
+                              ? item
+                              : const <String, dynamic>{};
+                          final query =
+                              entry['query']?.toString() ?? 'Untitled research';
+                          final date =
+                              entry['created_at']?.toString() ??
+                              'Date unavailable';
+                          final style =
+                              entry['report_style']?.toString() ??
+                              'Saved report';
+                          final savedHighlights = _asList(entry['highlights']);
+                          final highlights = savedHighlights.isNotEmpty
+                              ? savedHighlights
+                              : _asList(entry['research_highlights']);
+                          final report = entry['report']?.toString() ?? '';
+                          final sources = _asList(entry['sources']);
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: InkWell(
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => ReportPage(
+                                    result: {
+                                      'query': query,
+                                      'report_style': style,
+                                      'research_highlights': highlights,
+                                      'report': report,
+                                      'sources': sources,
+                                    },
                                   ),
                                 ),
                               ),
+                              borderRadius: BorderRadius.circular(16),
+                              child: _ContentPanel(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'QUESTION',
+                                      style: TextStyle(
+                                        color: _blueLight,
+                                        fontSize: 10,
+                                        letterSpacing: 1.1,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      query,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        _MetadataPill(
+                                          label: style.toUpperCase(),
+                                          color: _purple,
+                                        ),
+                                        _MetadataPill(
+                                          label: date,
+                                          color: _blue,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    const Row(
+                                      children: [
+                                        Text(
+                                          'Open saved report',
+                                          style: TextStyle(
+                                            color: _purple,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        SizedBox(width: 6),
+                                        Icon(
+                                          Icons.arrow_forward_rounded,
+                                          size: 16,
+                                          color: _purple,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _offset == 0
+                                  ? null
+                                  : () => _changePage(-1),
+                              icon: const Icon(Icons.chevron_left_rounded),
+                              label: const Text('Previous'),
+                            ),
+                            Text(
+                              'Page $pageNumber of $pageCount',
+                              style: const TextStyle(
+                                color: _muted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: hasNext ? () => _changePage(1) : null,
+                              iconAlignment: IconAlignment.end,
+                              icon: const Icon(Icons.chevron_right_rounded),
+                              label: const Text('Next'),
                             ),
                           ],
                         ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 13),
-                Row(
-                  children: [
-                    IconButton(
-                      onPressed: _step == 0
-                          ? null
-                          : () => _controller.previousPage(
-                              duration: const Duration(milliseconds: 350),
-                              curve: Curves.easeOut,
-                            ),
-                      icon: const Icon(Icons.arrow_back_rounded),
-                    ),
-                    Expanded(
-                      child: LinearProgressIndicator(
-                        value: (_step + 1) / cards.length,
-                        minHeight: 5,
-                        borderRadius: BorderRadius.circular(9),
-                        backgroundColor: Colors.white,
-                        color: _purple,
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: _step == cards.length - 1
-                          ? null
-                          : () => _controller.nextPage(
-                              duration: const Duration(milliseconds: 350),
-                              curve: Curves.easeOut,
-                            ),
-                      icon: const Icon(Icons.arrow_forward_rounded),
-                    ),
-                  ],
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 24),
-          const Text(
-            'Complete report',
-            style: TextStyle(
-              color: _ink,
-              fontWeight: FontWeight.w900,
-              fontSize: 20,
+        ),
+      ),
+    );
+  }
+}
+
+class _ContentPanel extends StatelessWidget {
+  final Widget child;
+
+  const _ContentPanel({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: _surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _border),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x120F766E),
+            blurRadius: 24,
+            offset: Offset(0, 10),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+class _ReportHighlight extends StatelessWidget {
+  final String number;
+  final String text;
+
+  const _ReportHighlight({required this.number, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            number,
+            style: const TextStyle(
+              color: _purple,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 10),
-          _Panel(
-            child: MarkdownBody(
-              data: report.isEmpty ? 'No report content was returned.' : report,
-              selectable: true,
-              styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
-                  .copyWith(
-                    h1: const TextStyle(
-                      color: _ink,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 24,
-                    ),
-                    h2: const TextStyle(
-                      color: _purple,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 19,
-                    ),
-                    p: const TextStyle(color: _ink, height: 1.65),
-                  ),
-            ),
-          ),
-          const SizedBox(height: 22),
-          const Text(
-            'Sources & references',
-            style: TextStyle(
-              color: _ink,
-              fontWeight: FontWeight.w900,
-              fontSize: 19,
-            ),
-          ),
-          const SizedBox(height: 10),
-          _Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: (widget.result['sources'] as List? ?? []).isEmpty
-                  ? [
-                      const Text(
-                        'No source list was returned.',
-                        style: TextStyle(color: _muted),
-                      ),
-                    ]
-                  : (widget.result['sources'] as List)
-                        .map(
-                          (s) => Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: SelectableText(
-                              s.toString(),
-                              style: const TextStyle(
-                                color: _purple,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
-            ),
-          ),
+          const SizedBox(width: 16),
+          Expanded(child: Text(text, style: const TextStyle(height: 1.55))),
         ],
       ),
     );
   }
 }
 
-class _PageHeading extends StatelessWidget {
-  final String eyebrow;
-  final String title;
-  final String subtitle;
-  const _PageHeading({
-    required this.eyebrow,
-    required this.title,
-    required this.subtitle,
-  });
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        eyebrow,
-        style: const TextStyle(
-          color: _purple,
-          fontSize: 10,
-          letterSpacing: 1.6,
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-      const SizedBox(height: 8),
-      Text(
-        title,
-        style: const TextStyle(
-          color: _ink,
-          fontSize: 30,
-          fontWeight: FontWeight.w900,
-          letterSpacing: -1,
-          height: 1.15,
-        ),
-      ),
-      const SizedBox(height: 8),
-      Text(subtitle, style: const TextStyle(color: _muted, fontSize: 14)),
-    ],
-  );
-}
-
-class _Panel extends StatelessWidget {
-  final Widget child;
-  const _Panel({required this.child});
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(
-      color: _white,
-      borderRadius: BorderRadius.circular(19),
-      border: Border.all(color: _line),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x080F1738),
-          blurRadius: 18,
-          offset: Offset(0, 5),
-        ),
-      ],
-    ),
-    child: child,
-  );
-}
-
-class _Tag extends StatelessWidget {
-  final String text;
+class _MetadataPill extends StatelessWidget {
+  final String label;
   final Color color;
-  const _Tag({required this.text, required this.color});
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: .10),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Text(
-      text,
-      style: TextStyle(
-        color: color,
-        fontSize: 9,
-        fontWeight: FontWeight.w900,
-        letterSpacing: .7,
-      ),
-    ),
-  );
-}
 
-class _SectionHint extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String body;
-  const _SectionHint({
-    required this.icon,
-    required this.title,
-    required this.body,
-  });
+  const _MetadataPill({required this.label, required this.color});
+
   @override
-  Widget build(BuildContext context) => _Panel(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: _purple, size: 25),
-        const SizedBox(width: 13),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: _ink,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(body, style: const TextStyle(color: _muted, fontSize: 12)),
-            ],
-          ),
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          letterSpacing: 0.8,
+          fontWeight: FontWeight.w700,
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }

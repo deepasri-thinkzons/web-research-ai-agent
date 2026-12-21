@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+// Flow: observe session -> load/create profile -> request DOB if missing -> show app.
+
 const Color _authInk = Color(0xFF17152F);
-const Color _authAqua = Color(0xFF19C8C5);
 const Color _authPurple = Color(0xFF7656E8);
 const Color _authMist = Color(0xFFF5F7FC);
 
@@ -428,8 +429,55 @@ class _DobSetupPageState extends State<DobSetupPage> {
   }
 }
 
+class _ProfileMetric extends StatelessWidget {
+  final String label;
+  final int value;
+  const _ProfileMetric({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 145,
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF0EDFF),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      children: [
+        Text(
+          '$value',
+          style: const TextStyle(
+            color: Color(0xFF7656E8),
+            fontSize: 23,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Color(0xFF77758F),
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  final int researchCount;
+  final int insightsGenerated;
+  final int sourcesReviewed;
+
+  const ProfilePage({
+    super.key,
+    this.researchCount = 0,
+    this.insightsGenerated = 0,
+    this.sourcesReviewed = 0,
+  });
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -516,6 +564,38 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                       const SizedBox(height: 8),
                       Text(user.email ?? ''),
+                      const SizedBox(height: 22),
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'SESSION ANALYTICS',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          _ProfileMetric(
+                            label: 'Research runs',
+                            value: widget.researchCount,
+                          ),
+                          _ProfileMetric(
+                            label: 'Insights generated',
+                            value: widget.insightsGenerated,
+                          ),
+                          _ProfileMetric(
+                            label: 'Sources reviewed',
+                            value: widget.sourcesReviewed,
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 22),
                       Text(
                         dob == null
