@@ -1,9 +1,10 @@
-﻿name: Researchly - Flutter Web Deploy
+# Flow: branch push/manual run -> install Flutter -> validate config -> build for project Pages path -> upload -> deploy.
+name: Researchly - Flutter Web Deploy
 
 on:
   push:
     branches:
-      - feature/researchly-premium-oauth
+      - feature/improved-ui
   workflow_dispatch:
 
 permissions:
@@ -27,7 +28,7 @@ jobs:
       - name: Checkout Researchly Branch
         uses: actions/checkout@v4
         with:
-          ref: feature/researchly-premium-oauth
+          ref: feature/improved-ui
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -56,14 +57,6 @@ jobs:
             exit 1
           fi
 
-      - name: Create Flutter Defines
-        working-directory: frontend/flutter_app
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-        run: |
-          python3 -c 'import json,os; json.dump({"SUPABASE_URL":os.environ["SUPABASE_URL"],"SUPABASE_PUBLISHABLE_KEY":os.environ["SUPABASE_PUBLISHABLE_KEY"]},open(os.path.join(os.environ["RUNNER_TEMP"],"dart_defines.json"),"w"))'
-
       - name: Build Flutter Web
         working-directory: frontend/flutter_app
         shell: bash
@@ -80,11 +73,6 @@ jobs:
             --base-href=/web-research-ai-agent/ \
             "--dart-define=SUPABASE_URL=${SUPABASE_URL}" \
             "--dart-define=SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}"
-      - name: Verify Web Build
-        run: |
-          test -f frontend/flutter_app/build/web/index.html
-          echo "Researchly web build verified."
-
       - name: Verify Web Build
         run: |
           test -f frontend/flutter_app/build/web/index.html
