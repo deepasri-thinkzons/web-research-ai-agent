@@ -55,6 +55,7 @@ async def run_research(request: ResearchRequest, identity=Depends(current_user))
         ) from error
 
     history_saved = False
+    history_id = None
 
     try:
         supabase = get_authenticated_supabase(access_token)
@@ -67,8 +68,10 @@ async def run_research(request: ResearchRequest, identity=Depends(current_user))
             "user_id": user.id,
         }
 
-        supabase.table("research_history").insert(record).execute()
+        saved = supabase.table("research_history").insert(record).execute()
         history_saved = True
+        if saved.data:
+            history_id = str(saved.data[0].get("id"))
 
     except Exception:
         logger.exception("Could not save research history")
@@ -81,4 +84,5 @@ async def run_research(request: ResearchRequest, identity=Depends(current_user))
         sources=result.get("sources", []),
         status=result.get("status", "Completed"),
         history_saved=history_saved,
+        history_id=history_id,
     )

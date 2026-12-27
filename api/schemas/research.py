@@ -26,3 +26,4 @@ class ResearchResponse(BaseModel):
     sources: list[dict]
     status: str
     history_saved: bool
+    history_id: str | None = None

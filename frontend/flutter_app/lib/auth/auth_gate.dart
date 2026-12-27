@@ -621,6 +621,8 @@ class _PublicEntryPageState extends State<PublicEntryPage> {
                             );
                           },
                         ),
+                        const SizedBox(height: 40),
+                        const _AudienceRoleSection(),
                         const SizedBox(height: 70),
                         const Center(
                           child: Text(
@@ -645,106 +647,9 @@ class _PublicEntryPageState extends State<PublicEntryPage> {
                           ),
                         ),
                         const SizedBox(height: 25),
-                        LayoutBuilder(
-                          builder: (context, box) {
-                            final steps = [
-                              (
-                                Icons.travel_explore_rounded,
-                                '01',
-                                'Explore',
-                                'Search the web for useful, current information.',
-                              ),
-                              (
-                                Icons.fact_check_rounded,
-                                '02',
-                                'Review',
-                                'Check that evidence is relevant to your question.',
-                              ),
-                              (
-                                Icons.auto_awesome_rounded,
-                                '03',
-                                'Synthesize',
-                                'Connect key findings into a coherent explanation.',
-                              ),
-                              (
-                                Icons.article_rounded,
-                                '04',
-                                'Share your report',
-                                'Choose a format and keep it in your research library.',
-                              ),
-                            ];
-                            final columns = box.maxWidth < 600 ? 1 : 4;
-                            return Wrap(
-                              spacing: 12,
-                              runSpacing: 12,
-                              children: steps
-                                  .map(
-                                    (step) => SizedBox(
-                                      width: columns == 1
-                                          ? box.maxWidth
-                                          : (box.maxWidth - 36) / 4,
-                                      child: Container(
-                                        padding: const EdgeInsets.all(18),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withValues(
-                                            alpha: .75,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            18,
-                                          ),
-                                          border: Border.all(
-                                            color: const Color(0xFFE6E3F3),
-                                          ),
-                                        ),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Row(
-                                              children: [
-                                                Icon(
-                                                  step.$1,
-                                                  color: _authPurple,
-                                                  size: 18,
-                                                ),
-                                                const Spacer(),
-                                                Text(
-                                                  step.$2,
-                                                  style: const TextStyle(
-                                                    color: Color(0xFFAAA5C0),
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w900,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            const SizedBox(height: 17),
-                                            Text(
-                                              step.$3,
-                                              style: const TextStyle(
-                                                color: _authInk,
-                                                fontWeight: FontWeight.w800,
-                                                fontSize: 14,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 7),
-                                            Text(
-                                              step.$4,
-                                              style: const TextStyle(
-                                                color: Color(0xFF77758F),
-                                                fontSize: 11,
-                                                height: 1.5,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                            );
-                          },
-                        ),
+                        const _AnimatedWorkflow(),
+                        const SizedBox(height: 70),
+                        const _ArchitectureDiagram(),
                         const SizedBox(height: 30),
                         Container(
                           width: double.infinity,
@@ -868,6 +773,650 @@ Future<Map<String, dynamic>?> _loadProfile(User user) async {
       })
       .select()
       .single();
+}
+
+class _AudienceRoleSection extends StatelessWidget {
+  const _AudienceRoleSection();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text(
+        'A research partner for the way you think',
+        style: TextStyle(
+          color: _authInk,
+          fontSize: 25,
+          fontWeight: FontWeight.w900,
+          letterSpacing: -.7,
+        ),
+      ),
+      const SizedBox(height: 8),
+      const Text(
+        'Hover over a role to see where Researchly fits into your day.',
+        style: TextStyle(color: Color(0xFF77758F), height: 1.5),
+      ),
+      const SizedBox(height: 23),
+      LayoutBuilder(
+        builder: (context, box) {
+          final columns = box.maxWidth < 600
+              ? 1
+              : box.maxWidth < 920
+              ? 2
+              : 4;
+          final roles = [
+            (
+              Icons.school_rounded,
+              'Students',
+              'Move from scattered reading to a clear, cited-by-source draft.',
+              'Build a stronger starting point for essays, presentations, and new subjects.',
+            ),
+            (
+              Icons.cast_for_education_rounded,
+              'Educators',
+              'Turn a topic into structured material for a class or lesson.',
+              'Compare explanations and bring current web evidence into your prep.',
+            ),
+            (
+              Icons.insights_rounded,
+              'Analysts',
+              'Scan a landscape and surface the evidence behind a decision.',
+              'Organize findings, compare viewpoints, and make open questions visible.',
+            ),
+            (
+              Icons.rocket_launch_rounded,
+              'Teams & founders',
+              'Get oriented quickly when a new opportunity or market appears.',
+              'Explore competitors, technologies, and customer context in a shareable format.',
+            ),
+          ];
+          return Wrap(
+            spacing: 13,
+            runSpacing: 13,
+            children: roles
+                .map(
+                  (role) => SizedBox(
+                    width: columns == 1
+                        ? box.maxWidth
+                        : (box.maxWidth - (columns - 1) * 13) / columns,
+                    child: _RoleHoverCard(
+                      icon: role.$1,
+                      title: role.$2,
+                      summary: role.$3,
+                      detail: role.$4,
+                    ),
+                  ),
+                )
+                .toList(),
+          );
+        },
+      ),
+    ],
+  );
+}
+
+class _RoleHoverCard extends StatefulWidget {
+  final IconData icon;
+  final String title;
+  final String summary;
+  final String detail;
+  const _RoleHoverCard({
+    required this.icon,
+    required this.title,
+    required this.summary,
+    required this.detail,
+  });
+
+  @override
+  State<_RoleHoverCard> createState() => _RoleHoverCardState();
+}
+
+class _RoleHoverCardState extends State<_RoleHoverCard> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => setState(() => _open = true),
+    onExit: (_) => setState(() => _open = false),
+    child: GestureDetector(
+      onTap: () => setState(() => _open = !_open),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 240),
+        transform: Matrix4.translationValues(0, _open ? -5 : 0, 0),
+        padding: const EdgeInsets.all(19),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(19),
+          border: Border.all(
+            color: _open ? const Color(0xFFBDB0F0) : const Color(0xFFE7E8F1),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: _open ? const Color(0x247656E8) : const Color(0x080E1230),
+              blurRadius: _open ? 24 : 12,
+              offset: const Offset(0, 7),
+            ),
+          ],
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFE8FBFA), Color(0xFFF0EDFF)],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(widget.icon, color: _authPurple),
+                ),
+                const SizedBox(height: 15),
+                Text(
+                  widget.title,
+                  style: const TextStyle(
+                    color: _authInk,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  widget.summary,
+                  style: const TextStyle(
+                    color: Color(0xFF77758F),
+                    fontSize: 11,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Text(
+                      _open ? 'YOUR USE CASE' : 'HOVER TO EXPLORE',
+                      style: TextStyle(
+                        color: _open ? _authPurple : const Color(0xFFAAA5C0),
+                        fontSize: 8,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: .8,
+                      ),
+                    ),
+                    const Spacer(),
+                    Icon(
+                      _open
+                          ? Icons.north_east_rounded
+                          : Icons.arrow_outward_rounded,
+                      color: _open ? _authPurple : const Color(0xFFAAA5C0),
+                      size: 14,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            Positioned(
+              left: 6,
+              right: 6,
+              top: -14,
+              child: IgnorePointer(
+                child: AnimatedSlide(
+                  duration: const Duration(milliseconds: 220),
+                  offset: _open ? Offset.zero : const Offset(0, .2),
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 180),
+                    opacity: _open ? 1 : 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF241E4B),
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x3317152F),
+                            blurRadius: 16,
+                            offset: Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: Text(
+                        widget.detail,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          height: 1.45,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _AnimatedWorkflow extends StatefulWidget {
+  const _AnimatedWorkflow();
+  @override
+  State<_AnimatedWorkflow> createState() => _AnimatedWorkflowState();
+}
+
+class _AnimatedWorkflowState extends State<_AnimatedWorkflow>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 6500),
+  )..repeat();
+  static const _steps = [
+    (
+      Icons.edit_note_rounded,
+      'Question',
+      'Shape a focused question and define what you need to learn.',
+    ),
+    (
+      Icons.travel_explore_rounded,
+      'Discover',
+      'Search for relevant web pages and useful source material.',
+    ),
+    (
+      Icons.fact_check_rounded,
+      'Verify',
+      'Check whether the evidence speaks to the question.',
+    ),
+    (
+      Icons.auto_awesome_rounded,
+      'Synthesize',
+      'Connect findings and point out gaps or trade-offs.',
+    ),
+    (
+      Icons.article_rounded,
+      'Report',
+      'Present the result in the report structure you selected.',
+    ),
+  ];
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    builder: (context, _) {
+      final active = (_controller.value * _steps.length).floor().clamp(
+        0,
+        _steps.length - 1,
+      );
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: Row(
+              children: [
+                const Text(
+                  'LIVE WALKTHROUGH',
+                  style: TextStyle(
+                    color: _authPurple,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  'STEP ${active + 1} OF ${_steps.length}',
+                  style: const TextStyle(
+                    color: Color(0xFFAAA5C0),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: .7,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 9),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: _controller.value,
+              minHeight: 4,
+              backgroundColor: const Color(0xFFE6E3F3),
+              valueColor: const AlwaysStoppedAnimation(_authPurple),
+            ),
+          ),
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, box) {
+              final columns = box.maxWidth < 630
+                  ? 1
+                  : box.maxWidth < 900
+                  ? 3
+                  : 5;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: List.generate(_steps.length, (i) {
+                  final step = _steps[i];
+                  final passed = i < active;
+                  final selected = i == active;
+                  return SizedBox(
+                    width: columns == 1
+                        ? box.maxWidth
+                        : (box.maxWidth - (columns - 1) * 10) / columns,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 350),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? const Color(0xFF241E4B)
+                            : Colors.white.withValues(alpha: .82),
+                        borderRadius: BorderRadius.circular(17),
+                        border: Border.all(
+                          color: selected
+                              ? const Color(0xFF8E78DF)
+                              : const Color(0xFFE6E3F3),
+                        ),
+                        boxShadow: selected
+                            ? const [
+                                BoxShadow(
+                                  color: Color(0x267656E8),
+                                  blurRadius: 20,
+                                  offset: Offset(0, 8),
+                                ),
+                              ]
+                            : const [],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                step.$1,
+                                color: selected
+                                    ? const Color(0xFF80F0E1)
+                                    : passed
+                                    ? _authPurple
+                                    : const Color(0xFFAAA5C0),
+                                size: 19,
+                              ),
+                              const Spacer(),
+                              Icon(
+                                passed
+                                    ? Icons.check_circle_rounded
+                                    : selected
+                                    ? Icons.more_horiz_rounded
+                                    : Icons.circle_outlined,
+                                color: selected
+                                    ? const Color(0xFF80F0E1)
+                                    : const Color(0xFFCBC8D8),
+                                size: 14,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            step.$2,
+                            style: TextStyle(
+                              color: selected ? Colors.white : _authInk,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            step.$3,
+                            style: TextStyle(
+                              color: selected
+                                  ? Colors.white70
+                                  : const Color(0xFF77758F),
+                              fontSize: 10,
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              );
+            },
+          ),
+        ],
+      );
+    },
+  );
+}
+
+class _ArchitectureDiagram extends StatelessWidget {
+  const _ArchitectureDiagram();
+  static const _layers = [
+    (
+      Icons.devices_rounded,
+      'Experience',
+      'Flutter web & mobile',
+      'The responsive interface where a person asks, explores, and reads.',
+    ),
+    (
+      Icons.route_rounded,
+      'Orchestration',
+      'FastAPI + LangGraph',
+      'The API validates requests and coordinates each research stage.',
+    ),
+    (
+      Icons.travel_explore_rounded,
+      'Intelligence',
+      'Tavily + Gemini',
+      'Search gathers evidence; Gemini checks relevance and synthesizes.',
+    ),
+    (
+      Icons.storage_rounded,
+      'Identity & memory',
+      'Supabase Auth + Postgres',
+      'OAuth identifies the person; row-level policies guard private work.',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text(
+        'A system you can understand',
+        style: TextStyle(
+          color: _authInk,
+          fontSize: 25,
+          fontWeight: FontWeight.w900,
+          letterSpacing: -.7,
+        ),
+      ),
+      const SizedBox(height: 8),
+      const Text(
+        'Four layers connect the question to its evidence and keep account data in the right place.',
+        style: TextStyle(color: Color(0xFF77758F), height: 1.5),
+      ),
+      const SizedBox(height: 23),
+      LayoutBuilder(
+        builder: (context, box) {
+          final columns = box.maxWidth < 660 ? 1 : 2;
+          return Wrap(
+            spacing: 16,
+            runSpacing: 16,
+            children: List.generate(_layers.length, (i) {
+              final layer = _layers[i];
+              return SizedBox(
+                width: columns == 1 ? box.maxWidth : (box.maxWidth - 16) / 2,
+                child: _ArchitectureNode(
+                  number: '0${i + 1}',
+                  icon: layer.$1,
+                  title: layer.$2,
+                  tech: layer.$3,
+                  description: layer.$4,
+                ),
+              );
+            }),
+          );
+        },
+      ),
+      const SizedBox(height: 18),
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .68),
+          border: Border.all(color: const Color(0xFFE5E2F1)),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.lock_outline_rounded, color: _authPurple, size: 18),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Private by default: each account can read its own research. Explore only receives a report after its author publishes it.',
+                style: TextStyle(
+                  color: _authInk,
+                  fontSize: 11,
+                  height: 1.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+class _ArchitectureNode extends StatefulWidget {
+  final String number;
+  final IconData icon;
+  final String title;
+  final String tech;
+  final String description;
+  const _ArchitectureNode({
+    required this.number,
+    required this.icon,
+    required this.title,
+    required this.tech,
+    required this.description,
+  });
+  @override
+  State<_ArchitectureNode> createState() => _ArchitectureNodeState();
+}
+
+class _ArchitectureNodeState extends State<_ArchitectureNode> {
+  bool _hovered = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => setState(() => _hovered = true),
+    onExit: (_) => setState(() => _hovered = false),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 280),
+      transform: Matrix4.identity()
+        ..setEntry(3, 2, .001)
+        ..rotateX(_hovered ? -.05 : .035)
+        ..rotateY(_hovered ? .06 : -.025)
+        ..translate(0.0, _hovered ? -5.0 : 0.0),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: _hovered ? const Color(0xFFBEB2E8) : const Color(0xFFE7E8F1),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF221946)
+                .withValues(alpha: _hovered ? .13 : .055),
+            blurRadius: _hovered ? 24 : 13,
+            offset: Offset(0, _hovered ? 13 : 7),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 47,
+            height: 47,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFE8FBFA), Color(0xFFF0EDFF)],
+              ),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Icon(widget.icon, color: _authPurple),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      widget.number,
+                      style: const TextStyle(
+                        color: Color(0xFFAAA5C0),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      widget.title,
+                      style: const TextStyle(
+                        color: _authInk,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.tech,
+                  style: const TextStyle(
+                    color: _authPurple,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  widget.description,
+                  style: const TextStyle(
+                    color: Color(0xFF77758F),
+                    fontSize: 10,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            _hovered ? Icons.open_in_full_rounded : Icons.arrow_forward_rounded,
+            color: const Color(0xFFB0ABC0),
+            size: 15,
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class GoogleLoginPage extends StatefulWidget {

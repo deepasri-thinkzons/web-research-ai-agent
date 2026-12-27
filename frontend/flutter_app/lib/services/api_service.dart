@@ -74,4 +74,41 @@ class ApiService {
     }
     throw const FormatException('History response did not contain items.');
   }
+
+  static Future<HistoryPageData> getExplore({
+    int limit = 30,
+    int offset = 0,
+  }) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/history/explore?limit=$limit&offset=$offset'),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Unable to load community research');
+    }
+    final data = jsonDecode(response.body);
+    if (data is Map && data['items'] is List) {
+      final items = (data['items'] as List).cast<dynamic>();
+      return HistoryPageData(
+        items: items,
+        limit: limit,
+        offset: offset,
+        total: items.length,
+      );
+    }
+    throw const FormatException('Explore response did not contain items.');
+  }
+
+  static Future<void> setResearchPublished({
+    required String id,
+    required bool isPublic,
+  }) async {
+    final response = await http.patch(
+      Uri.parse('$baseUrl/history/$id/visibility'),
+      headers: {'Content-Type': 'application/json', ..._authHeaders},
+      body: jsonEncode({'is_public': isPublic}),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Unable to update report sharing: ${response.body}');
+    }
+  }
 }

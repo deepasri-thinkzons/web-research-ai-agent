@@ -91,7 +91,13 @@ class _ResearchWorkspaceState extends State<ResearchWorkspace> {
   final _query = TextEditingController();
   String _style = 'Conclusive';
 
-  final _pages = const ['Home', 'Research', 'Research works', 'Reports'];
+  final _pages = const [
+    'Home',
+    'Research',
+    'Research works',
+    'Reports',
+    'Explore',
+  ];
 
   @override
   void dispose() {
@@ -190,6 +196,7 @@ class _ResearchWorkspaceState extends State<ResearchWorkspace> {
               onSubmit: _startResearch,
             ),
             2 => ResearchWorksScreen(onOpen: _openReport),
+            4 => ExploreScreen(onOpen: _openReport),
             _ =>
               _latest == null
                   ? ReportsEmptyScreen(
@@ -276,6 +283,10 @@ class _ResearchWorkspaceState extends State<ResearchWorkspace> {
                   icon: Icon(Icons.auto_stories_rounded),
                   label: 'Reports',
                 ),
+                NavigationDestination(
+                  icon: Icon(Icons.public_rounded),
+                  label: 'Explore',
+                ),
               ],
             )
           : null,
@@ -354,6 +365,7 @@ class _SideNavigation extends StatelessWidget {
           (1, Icons.search_rounded, 'Research'),
           (2, Icons.folder_copy_rounded, 'Research works'),
           (3, Icons.auto_stories_rounded, 'Reports'),
+          (4, Icons.public_rounded, 'Explore'),
         ])
           _NavItem(
             index: item.$1,
@@ -1265,6 +1277,304 @@ class ResearchWorksScreen extends StatefulWidget {
   State<ResearchWorksScreen> createState() => _ResearchWorksScreenState();
 }
 
+class ExploreScreen extends StatefulWidget {
+  final ValueChanged<Map<String, dynamic>> onOpen;
+  const ExploreScreen({super.key, required this.onOpen});
+
+  @override
+  State<ExploreScreen> createState() => _ExploreScreenState();
+}
+
+class _ExploreScreenState extends State<ExploreScreen> {
+  late Future<HistoryPageData> _feed;
+
+  @override
+  void initState() {
+    super.initState();
+    _feed = ApiService.getExplore();
+  }
+
+  void _refresh() => setState(() => _feed = ApiService.getExplore());
+
+  @override
+  Widget build(BuildContext context) => _PageFrame(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _PageHeading(
+          eyebrow: 'COMMUNITY DISCOVERIES',
+          title: 'Explore research',
+          subtitle: 'Ideas and findings shared by the Researchly community.',
+        ),
+        const SizedBox(height: 18),
+        Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEFF9F8),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFD9F0ED)),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.public_rounded, color: _aquaDark, size: 19),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Only reports their authors chose to publish appear here. Your Research works library stays private.',
+                  style: TextStyle(color: _ink, fontSize: 12, height: 1.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        FutureBuilder<HistoryPageData>(
+          future: _feed,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(45),
+                  child: CircularProgressIndicator(color: _purple),
+                ),
+              );
+            }
+            if (snapshot.hasError) {
+              return _SectionHint(
+                icon: Icons.cloud_off_rounded,
+                title: 'Explore is unavailable right now',
+                body: snapshot.error.toString(),
+              );
+            }
+            final items = snapshot.data?.items ?? const [];
+            if (items.isEmpty) {
+              return _SectionHint(
+                icon: Icons.auto_awesome_rounded,
+                title: 'The community board is waiting',
+                body: 'When someone publishes a report, it will show up here as a discovery tile.',
+              );
+            }
+            return LayoutBuilder(
+              builder: (context, box) {
+                final columns = box.maxWidth < 620
+                    ? 1
+                    : box.maxWidth < 980
+                    ? 2
+                    : 3;
+                return Wrap(
+                  spacing: 14,
+                  runSpacing: 14,
+                  children: items.map((raw) {
+                    final item = raw is Map ? raw : const <String, dynamic>{};
+                    final query =
+                        item['query']?.toString() ?? 'Community research';
+                    final report = item['report']?.toString() ?? '';
+                    final highlights = _asList(item['highlights']);
+                    final excerpt = highlights.isNotEmpty
+                        ? highlights.first.toString()
+                        : report
+                              .replaceAll(RegExp(r'[#*`>_]'), '')
+                              .replaceAll(RegExp(r'\s+'), ' ')
+                              .trim();
+                    final style =
+                        item['report_style']?.toString() ?? 'Research';
+                    final date =
+                        item['created_at']?.toString().split('T').first ?? '';
+                    final sources = _asList(item['sources']);
+                    return SizedBox(
+                      width: columns == 1
+                          ? box.maxWidth
+                          : (box.maxWidth - (columns - 1) * 14) / columns,
+                      child: InkWell(
+                        onTap: () => widget.onOpen({
+                          'id': item['id'],
+                          'query': query,
+                          'report_style': style,
+                          'report': report,
+                          'research_highlights': highlights,
+                          'sources': sources,
+                          'is_public': true,
+                        }),
+                        borderRadius: BorderRadius.circular(19),
+                        child: Container(
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: _white,
+                            borderRadius: BorderRadius.circular(19),
+                            border: Border.all(color: _line),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x080E1230),
+                                blurRadius: 15,
+                                offset: Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [_aqua, _purple],
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Icon(
+                                      Icons.auto_awesome_rounded,
+                                      color: _white,
+                                      size: 17,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 9),
+                                  const Expanded(
+                                    child: Text(
+                                      'COMMUNITY RESEARCH',
+                                      style: TextStyle(
+                                        color: _muted,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: .8,
+                                      ),
+                                    ),
+                                  ),
+                                  const Icon(
+                                    Icons.public_rounded,
+                                    color: _aquaDark,
+                                    size: 17,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 15),
+                              Text(
+                                query,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: _ink,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 17,
+                                  height: 1.3,
+                                ),
+                              ),
+                              const SizedBox(height: 9),
+                              Text(
+                                excerpt.isEmpty
+                                    ? 'Open this report to read the shared findings.'
+                                    : excerpt,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: _muted,
+                                  fontSize: 12,
+                                  height: 1.55,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Wrap(
+                                spacing: 7,
+                                runSpacing: 7,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _lavender,
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      style,
+                                      style: const TextStyle(
+                                        color: _purple,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEAF8F6),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      '${sources.length} sources',
+                                      style: const TextStyle(
+                                        color: _aquaDark,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.schedule_rounded,
+                                    size: 13,
+                                    color: _muted,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    date,
+                                    style: const TextStyle(
+                                      color: _muted,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  const Text(
+                                    'Read report',
+                                    style: TextStyle(
+                                      color: _purple,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  const Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 13,
+                                    color: _purple,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            );
+          },
+        ),
+        const SizedBox(height: 22),
+        Align(
+          alignment: Alignment.center,
+          child: TextButton.icon(
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Refresh community feed'),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _ResearchWorksScreenState extends State<ResearchWorksScreen> {
   int _offset = 0;
   HistoryPageData? _data;
@@ -1381,6 +1691,7 @@ class _ResearchWorksScreenState extends State<ResearchWorksScreen> {
                     style: style,
                     date: date,
                     onTap: () => widget.onOpen({
+                      'id': entry['id'],
                       'query': query,
                       'report_style': style,
                       'report': report,
@@ -1529,6 +1840,18 @@ class ReportScreen extends StatefulWidget {
 class _ReportScreenState extends State<ReportScreen> {
   final _controller = PageController();
   int _step = 0;
+  bool _isPublic = false;
+  bool _savingVisibility = false;
+  String? _recordId;
+
+  @override
+  void initState() {
+    super.initState();
+    _recordId = (widget.result['history_id'] ?? widget.result['id'])
+        ?.toString();
+    _isPublic = widget.result['is_public'] == true;
+  }
+
   List<String> get _cards {
     final h = _asList(widget.result['research_highlights'])
         .map((e) => e.toString())
@@ -1607,6 +1930,26 @@ class _ReportScreenState extends State<ReportScreen> {
 
   void _message(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  Future<void> _setPublished(bool value) async {
+    if (_recordId == null || _recordId!.isEmpty) {
+      _message('This report is not saved to your research works yet.');
+      return;
+    }
+    setState(() => _savingVisibility = true);
+    try {
+      await ApiService.setResearchPublished(id: _recordId!, isPublic: value);
+      if (mounted) {
+        setState(() => _isPublic = value);
+        _message(value ? 'Published to Explore.' : 'Removed from Explore.');
+      }
+    } catch (error) {
+      if (mounted) _message(error.toString());
+    } finally {
+      if (mounted) setState(() => _savingVisibility = false);
+    }
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -1629,6 +1972,27 @@ class _ReportScreenState extends State<ReportScreen> {
                 label: const Text('Research works'),
               ),
               const Spacer(),
+              if (_recordId != null)
+                OutlinedButton.icon(
+                  onPressed: _savingVisibility
+                      ? null
+                      : () => _setPublished(!_isPublic),
+                  icon: _savingVisibility
+                      ? const SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(
+                          _isPublic
+                              ? Icons.public_off_rounded
+                              : Icons.public_rounded,
+                        ),
+                  label: Text(
+                    _isPublic ? 'Remove from Explore' : 'Publish to Explore',
+                  ),
+                ),
+              const SizedBox(width: 8),
               OutlinedButton.icon(
                 onPressed: _share,
                 icon: const Icon(Icons.share_outlined),
