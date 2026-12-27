@@ -1,15 +1,22 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+// ignore: depend_on_referenced_packages
 import 'package:pdf/widgets.dart' as pw;
+// ignore: depend_on_referenced_packages
 import 'package:printing/printing.dart';
+// ignore: depend_on_referenced_packages
 import 'package:share_plus/share_plus.dart';
+// ignore: depend_on_referenced_packages
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth/auth_gate.dart';
 import 'services/api_service.dart';
+
+// API responses are untrusted JSON; normalize list fields before rendering or exporting.
+List<dynamic> _asList(Object? value) => value is List ? value : const [];
 
 const _ink = Color(0xFF17152F);
 const _muted = Color(0xFF77758F);
@@ -37,6 +44,10 @@ class ResearchAgentApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     title: 'Researchly — AI Research Studio',
+    // flutter_markdown still uses the framework Material types internally.
+    builder: (context, child) =>
+        // ignore: deprecated_member_use
+        MaterialUiCompatibilityBridge(child: child ?? const SizedBox.shrink()),
     theme: ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: _mist,
@@ -209,7 +220,14 @@ class _ResearchWorkspaceState extends State<ResearchWorkspace> {
                   name: name,
                   avatar: avatar is String ? avatar : null,
                   onProfile: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const ProfilePage()),
+                    MaterialPageRoute(
+                      builder: (_) => ProfilePage(
+                        onMyResearch: () {
+                          Navigator.of(context).pop();
+                          setState(() => _index = 2);
+                        },
+                      ),
+                    ),
                   ),
                 ),
                 Expanded(
@@ -554,14 +572,10 @@ class _SmallLabel extends StatelessWidget {
 
 class _PageFrame extends StatelessWidget {
   final Widget child;
-  final EdgeInsets padding;
-  const _PageFrame({
-    required this.child,
-    this.padding = const EdgeInsets.fromLTRB(22, 28, 22, 38),
-  });
+  const _PageFrame({required this.child});
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
-    padding: padding,
+    padding: const EdgeInsets.fromLTRB(22, 28, 22, 38),
     child: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1120),
@@ -761,7 +775,7 @@ class HomeScreen extends StatelessWidget {
 class ExpandedIfWide extends StatelessWidget {
   final bool isWide;
   final Widget child;
-  const ExpandedIfWide({required this.isWide, required this.child});
+  const ExpandedIfWide({super.key, required this.isWide, required this.child});
   @override
   Widget build(BuildContext context) => isWide ? Expanded(child: child) : child;
 }
@@ -1025,20 +1039,27 @@ class ResearchScreen extends StatelessWidget {
               Wrap(
                 spacing: 9,
                 runSpacing: 9,
-                children: ['Detailed', 'Conclusive', 'Analytical', 'Combined']
-                    .map(
-                      (v) => ChoiceChip(
-                        label: Text(v),
-                        selected: style == v,
-                        onSelected: (_) => onStyle(v),
-                        selectedColor: _lavender,
-                        labelStyle: TextStyle(
-                          color: style == v ? _purple : _muted,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    )
-                    .toList(),
+                children:
+                    [
+                          'Detailed',
+                          'Executive Brief',
+                          'Analytical',
+                          'Comparative',
+                          'Conclusive',
+                        ]
+                        .map(
+                          (v) => ChoiceChip(
+                            label: Text(v),
+                            selected: style == v,
+                            onSelected: (_) => onStyle(v),
+                            selectedColor: _lavender,
+                            labelStyle: TextStyle(
+                              color: style == v ? _purple : _muted,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        )
+                        .toList(),
               ),
               const SizedBox(height: 22),
               SizedBox(
@@ -1262,17 +1283,19 @@ class _ResearchWorksScreenState extends State<ResearchWorksScreen> {
     });
     try {
       final d = await ApiService.getHistory(limit: 8, offset: _offset);
-      if (mounted)
+      if (mounted) {
         setState(() {
           _data = d;
           _loading = false;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _error = e.toString();
           _loading = false;
         });
+      }
     }
   }
 
@@ -1341,18 +1364,18 @@ class _ResearchWorksScreenState extends State<ResearchWorksScreen> {
                   childAspectRatio: cols == 1 ? 2.6 : 1.35,
                 ),
                 itemBuilder: (context, i) {
-                  final item = _data!.items[i] as Map;
-                  final query = item['query']?.toString() ?? 'Research report';
-                  final style = item['report_style']?.toString() ?? 'Research';
-                  final report = item['report']?.toString() ?? '';
-                  final highlights =
-                      (item['highlights'] as List? ??
-                              item['research_highlights'] as List? ??
-                              [])
-                          .toList();
-                  final sources = (item['sources'] as List? ?? []).toList();
+                  final item = _data!.items[i];
+                  final entry = item is Map ? item : const <String, dynamic>{};
+                  final query = entry['query']?.toString() ?? 'Research report';
+                  final style = entry['report_style']?.toString() ?? 'Research';
+                  final report = entry['report']?.toString() ?? '';
+                  final savedHighlights = _asList(entry['highlights']);
+                  final highlights = savedHighlights.isNotEmpty
+                      ? savedHighlights
+                      : _asList(entry['research_highlights']);
+                  final sources = _asList(entry['sources']);
                   final date =
-                      item['created_at']?.toString().split('T').first ?? '';
+                      entry['created_at']?.toString().split('T').first ?? '';
                   return _ReportLibraryCard(
                     query: query,
                     style: style,
@@ -1507,12 +1530,15 @@ class _ReportScreenState extends State<ReportScreen> {
   final _controller = PageController();
   int _step = 0;
   List<String> get _cards {
-    final h = (widget.result['research_highlights'] as List? ?? [])
+    final h = _asList(widget.result['research_highlights'])
         .map((e) => e.toString())
+        .where((e) => e.trim().isNotEmpty)
         .toList();
     final report = widget.result['report']?.toString() ?? '';
     final parts = <String>[];
-    if (h.isNotEmpty) parts.addAll(h);
+    if (h.isNotEmpty) {
+      parts.addAll(h);
+    }
     if (parts.isEmpty && report.isNotEmpty) {
       final chunks = report
           .split(RegExp(r'(?=\n#{1,3}\\s)'))
@@ -1520,15 +1546,16 @@ class _ReportScreenState extends State<ReportScreen> {
           .toList();
       parts.addAll(chunks);
     }
-    if (parts.isEmpty)
+    if (parts.isEmpty) {
       parts.add(
         'The research report is ready. Open the full report below to explore the findings.',
       );
+    }
     return parts;
   }
 
   String get _fullText =>
-      'QUESTION\n${widget.result['query'] ?? ''}\n\n${widget.result['report'] ?? ''}\n\nSOURCES\n${(widget.result['sources'] as List? ?? []).join('\n')}';
+      'QUESTION\n${widget.result['query'] ?? ''}\n\n${widget.result['report'] ?? ''}\n\nSOURCES\n${_asList(widget.result['sources']).join('\n')}';
   Future<Uint8List> _pdfBytes() async {
     final doc = pw.Document();
     doc.addPage(
@@ -1547,10 +1574,10 @@ class _ReportScreenState extends State<ReportScreen> {
             'Sources',
             style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
           ),
-          ...((widget.result['sources'] as List? ?? []).map(
+          ..._asList(widget.result['sources']).map(
             (s) =>
                 pw.Text(s.toString(), style: const pw.TextStyle(fontSize: 9)),
-          )),
+          ),
         ],
       ),
     );
@@ -1767,20 +1794,19 @@ class _ReportScreenState extends State<ReportScreen> {
             child: MarkdownBody(
               data: report.isEmpty ? 'No report content was returned.' : report,
               selectable: true,
-              styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
-                  .copyWith(
-                    h1: const TextStyle(
-                      color: _ink,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 24,
-                    ),
-                    h2: const TextStyle(
-                      color: _purple,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 19,
-                    ),
-                    p: const TextStyle(color: _ink, height: 1.65),
-                  ),
+              styleSheet: MarkdownStyleSheet(
+                h1: const TextStyle(
+                  color: _ink,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 24,
+                ),
+                h2: const TextStyle(
+                  color: _purple,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 19,
+                ),
+                p: const TextStyle(color: _ink, height: 1.65),
+              ),
             ),
           ),
           const SizedBox(height: 22),
@@ -1796,14 +1822,14 @@ class _ReportScreenState extends State<ReportScreen> {
           _Panel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: (widget.result['sources'] as List? ?? []).isEmpty
+              children: _asList(widget.result['sources']).isEmpty
                   ? [
                       const Text(
                         'No source list was returned.',
                         style: TextStyle(color: _muted),
                       ),
                     ]
-                  : (widget.result['sources'] as List)
+                  : _asList(widget.result['sources'])
                         .map(
                           (s) => Padding(
                             padding: const EdgeInsets.only(bottom: 8),

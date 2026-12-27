@@ -85,11 +85,6 @@ jobs:
           test -f frontend/flutter_app/build/web/index.html
           echo "Researchly web build verified."
 
-      - name: Verify Web Build
-        run: |
-          test -f frontend/flutter_app/build/web/index.html
-          echo "Researchly web build verified."
-
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 

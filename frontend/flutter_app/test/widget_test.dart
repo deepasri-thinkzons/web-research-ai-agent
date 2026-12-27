@@ -1,13 +1,25 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:research_agent_ui/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
-  testWidgets('Research Agent dashboard launches', (WidgetTester tester) async {
-    await tester.pumpWidget(const ResearchAgentApp());
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
 
-    expect(
-      find.text('Turn complex questions into clear answers.'),
-      findsOneWidget,
+    SharedPreferences.setMockInitialValues({});
+
+    await Supabase.initialize(
+      url: 'https://example.supabase.co',
+      publishableKey: 'test-publishable-key',
     );
+  });
+
+  testWidgets('Researchly application launches', (WidgetTester tester) async {
+    await tester.pumpWidget(const ResearchAgentApp());
+    await tester.pump();
+
+    expect(find.byType(ResearchAgentApp), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

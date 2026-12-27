@@ -5,8 +5,10 @@ from starlette.concurrency import run_in_threadpool
 
 from agents.research_agent import build_research_graph, GeminiServiceError
 from api.schemas.research import ResearchRequest, ResearchResponse
-from api.services import get_research_credentials, get_supabase_client
+from api.services import get_research_credentials, get_authenticated_supabase
 from utils.config import MissingSecretError
+from api.auth import current_user
+from fastapi import Depends
 
 
 router = APIRouter()
@@ -14,7 +16,8 @@ logger = logging.getLogger(__name__)
 
 
 @router.post("/", response_model=ResearchResponse)
-async def run_research(request: ResearchRequest):
+async def run_research(request: ResearchRequest, identity=Depends(current_user)):
+    user, access_token = identity
 
     try:
         credentials = get_research_credentials()
@@ -27,6 +30,7 @@ async def run_research(request: ResearchRequest):
 
         initial_state = {
             "query": request.query,
+            "report_style": request.report_style,
             "search_query": request.query,
             "attempt": 0,
             "report_style": request.report_style,
@@ -53,13 +57,14 @@ async def run_research(request: ResearchRequest):
     history_saved = False
 
     try:
-        supabase = get_supabase_client()
+        supabase = get_authenticated_supabase(access_token)
 
         record = {
             "query": request.query,
             "report": result.get("report", ""),
             "highlights": result.get("research_highlights", []),
             "sources": result.get("sources", []),
+            "user_id": user.id,
         }
 
         supabase.table("research_history").insert(record).execute()

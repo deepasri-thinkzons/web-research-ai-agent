@@ -1,7 +1,8 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class HistoryPageData {
   final List<dynamic> items;
@@ -18,6 +19,11 @@ class HistoryPageData {
 }
 
 class ApiService {
+  static Map<String, String> get _authHeaders {
+    final token = Supabase.instance.client.auth.currentSession?.accessToken;
+    return token == null ? {} : {'Authorization': 'Bearer $token'};
+  }
+
   static String get baseUrl {
     if (kIsWeb) {
       return 'https://web-research-ai-agent-api.onrender.com';
@@ -33,7 +39,7 @@ class ApiService {
   }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/research/'),
-      headers: {'Content-Type': 'application/json'},
+      headers: {'Content-Type': 'application/json', ..._authHeaders},
       body: jsonEncode({'query': query, 'report_style': reportStyle}),
     );
 
@@ -50,6 +56,7 @@ class ApiService {
   }) async {
     final response = await http.get(
       Uri.parse('$baseUrl/history/?limit=$limit&offset=$offset'),
+      headers: _authHeaders,
     );
 
     if (response.statusCode != 200) {
@@ -68,4 +75,3 @@ class ApiService {
     throw const FormatException('History response did not contain items.');
   }
 }
-

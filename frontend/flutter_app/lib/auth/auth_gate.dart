@@ -1,9 +1,8 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const Color _authInk = Color(0xFF17152F);
-const Color _authAqua = Color(0xFF19C8C5);
 const Color _authPurple = Color(0xFF7656E8);
 const Color _authMist = Color(0xFFF5F7FC);
 
@@ -22,7 +21,7 @@ class AuthGate extends StatelessWidget {
         final session = client.auth.currentSession;
 
         if (session == null) {
-          return const GoogleLoginPage();
+          return const PublicEntryPage();
         }
 
         return FutureBuilder<Map<String, dynamic>?>(
@@ -62,6 +61,369 @@ class AuthGate extends StatelessWidget {
       },
     );
   }
+}
+
+class PublicEntryPage extends StatefulWidget {
+  const PublicEntryPage({super.key});
+
+  @override
+  State<PublicEntryPage> createState() => _PublicEntryPageState();
+}
+
+class _PublicEntryPageState extends State<PublicEntryPage> {
+  bool signingIn = false;
+
+  @override
+  Widget build(BuildContext context) => signingIn
+      ? const GoogleLoginPage()
+      : Scaffold(
+          backgroundColor: _authMist,
+          body: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFFE8FBFA),
+                  Color(0xFFF4F0FF),
+                  Color(0xFFF8FAFF),
+                ],
+              ),
+            ),
+            child: SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1160),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Text(
+                              '◈  RESEARCHLY',
+                              style: TextStyle(
+                                color: _authInk,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.4,
+                              ),
+                            ),
+                            const Spacer(),
+                            TextButton(
+                              onPressed: () => setState(() => signingIn = true),
+                              child: const Text('Sign in'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 54),
+                        LayoutBuilder(
+                          builder: (context, box) {
+                            final narrow = box.maxWidth < 760;
+                            final copy = Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: .72),
+                                    borderRadius: BorderRadius.circular(30),
+                                  ),
+                                  child: const Text(
+                                    'YOUR PERSONAL AI RESEARCH STUDIO',
+                                    style: TextStyle(
+                                      color: _authPurple,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                                const Text(
+                                  'From a big\nquestion to a\nclear answer.',
+                                  style: TextStyle(
+                                    color: _authInk,
+                                    fontSize: 56,
+                                    height: 1.02,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -2.4,
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+                                const SizedBox(
+                                  width: 520,
+                                  child: Text(
+                                    'Search the web, make sense of the evidence, and create a report that helps you move forward.',
+                                    style: TextStyle(
+                                      color: Color(0xFF68657E),
+                                      fontSize: 17,
+                                      height: 1.65,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 25),
+                                FilledButton.icon(
+                                  onPressed: () =>
+                                      setState(() => signingIn = true),
+                                  icon: const Icon(Icons.arrow_forward_rounded),
+                                  label: const Text('Get started with Google'),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: _authPurple,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 22,
+                                      vertical: 17,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Free to explore · Your research stays in your account',
+                                  style: TextStyle(
+                                    color: Color(0xFF89869C),
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            );
+                            final preview = Container(
+                              width: narrow ? double.infinity : 390,
+                              padding: const EdgeInsets.all(24),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(26),
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Color(0xFF241E4B),
+                                    Color(0xFF513A91),
+                                    Color(0xFF13878B),
+                                  ],
+                                ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x267656E8),
+                                    blurRadius: 36,
+                                    offset: Offset(0, 18),
+                                  ),
+                                ],
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Row(
+                                    children: [
+                                      Icon(
+                                        Icons.auto_awesome_rounded,
+                                        color: Color(0xFF80F0E1),
+                                        size: 18,
+                                      ),
+                                      SizedBox(width: 8),
+                                      Text(
+                                        'RESEARCH SNAPSHOT',
+                                        style: TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 1.2,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 28),
+                                  const Text(
+                                    'Your question,\nanswered with evidence.',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 24,
+                                      height: 1.2,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  for (final item in [
+                                    ('01', 'Relevant web sources'),
+                                    ('02', 'Five focused findings'),
+                                    ('03', 'A report made for you'),
+                                  ])
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 13,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Text(
+                                            item.$1,
+                                            style: const TextStyle(
+                                              color: Color(0xFF80F0E1),
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Text(
+                                            item.$2,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  const SizedBox(height: 10),
+                                  Container(height: 1, color: Colors.white24),
+                                  const SizedBox(height: 15),
+                                  const Text(
+                                    'SEARCH  →  REVIEW  →  SYNTHESIZE  →  REPORT',
+                                    style: TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: .8,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                            return narrow
+                                ? Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      copy,
+                                      const SizedBox(height: 32),
+                                      preview,
+                                    ],
+                                  )
+                                : Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      Expanded(child: copy),
+                                      const SizedBox(width: 42),
+                                      preview,
+                                    ],
+                                  );
+                          },
+                        ),
+                        const SizedBox(height: 66),
+                        const Text(
+                          'A better starting point for thoughtful work',
+                          style: TextStyle(
+                            color: _authInk,
+                            fontSize: 23,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -.5,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Built for people who need to understand a topic and explain what they found.',
+                          style: TextStyle(
+                            color: Color(0xFF77758F),
+                            height: 1.5,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        LayoutBuilder(
+                          builder: (context, box) {
+                            final cols = box.maxWidth < 650 ? 1 : 3;
+                            final cards = [
+                              (
+                                Icons.school_rounded,
+                                'Who it is for',
+                                'Students, analysts, teams, and curious people who need a grounded first draft with traceable web sources.',
+                              ),
+                              (
+                                Icons.account_tree_rounded,
+                                'How it works',
+                                'Ask a question. Gather web evidence. Check relevance. Synthesize findings into one of five report styles.',
+                              ),
+                              (
+                                Icons.hub_rounded,
+                                'System architecture',
+                                'Flutter app → FastAPI → Tavily search + Gemini analysis → Supabase sign-in and per-user research history.',
+                              ),
+                            ];
+                            return Wrap(
+                              spacing: 14,
+                              runSpacing: 14,
+                              children: cards
+                                  .map(
+                                    (item) => SizedBox(
+                                      width: cols == 1
+                                          ? box.maxWidth
+                                          : (box.maxWidth - 28) / 3,
+                                      child: Card(
+                                        color: Colors.white,
+                                        elevation: 0,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            18,
+                                          ),
+                                          side: const BorderSide(
+                                            color: Color(0xFFE7E8F1),
+                                          ),
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(22),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Icon(item.$1, color: _authPurple),
+                                              const SizedBox(height: 14),
+                                              Text(
+                                                item.$2,
+                                                style: const TextStyle(
+                                                  color: _authInk,
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 16,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 9),
+                                              Text(
+                                                item.$3,
+                                                style: const TextStyle(
+                                                  color: Color(0xFF77758F),
+                                                  height: 1.55,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 28),
+                        Center(
+                          child: TextButton.icon(
+                            onPressed: () => setState(() => signingIn = true),
+                            icon: const Icon(Icons.login_rounded),
+                            label: const Text(
+                              'Ready to start? Continue with Google',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
 }
 
 Future<Map<String, dynamic>?> _loadProfile(User user) async {
@@ -429,7 +791,8 @@ class _DobSetupPageState extends State<DobSetupPage> {
 }
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  final VoidCallback? onMyResearch;
+  const ProfilePage({super.key, this.onMyResearch});
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -526,6 +889,11 @@ class _ProfilePageState extends State<ProfilePage> {
                         onPressed: editDob,
                         icon: const Icon(Icons.edit),
                         label: const Text('Edit date of birth'),
+                      ),
+                      TextButton.icon(
+                        onPressed: widget.onMyResearch,
+                        icon: const Icon(Icons.folder_open_rounded),
+                        label: const Text('My research'),
                       ),
                       const SizedBox(height: 12),
                       FilledButton.tonal(
