@@ -385,27 +385,34 @@ Return valid JSON only:
 
         style_instructions = {
             "Detailed": (
-                "Create a comprehensive report. Explain the background, "
-                "important concepts, findings, practical applications, "
-                "examples and limitations. Use clear headings and sufficient explanation."
+                "Use this structure: Executive summary; Background and scope; "
+                "Key definitions; Evidence and findings (table); Detailed analysis; "
+                "Applications; Limitations; Conclusion; Sources consulted. Explain concepts fully."
             ),
             "Conclusive": (
-                "Create a concise report. Focus on directly answering "
-                "the research question, the most important findings, "
-                "the final conclusion and essential recommendations. "
-                "Avoid unnecessary background and repetition."
+                "Use this structure: Direct answer; Decisive findings (3–5 bullets); "
+                "Conclusion; Recommended next step; Evidence gaps. Keep it concise."
             ),
             "Analytical": (
-                "Create a critical analytical report. Examine the evidence, "
-                "compare findings or viewpoints, identify patterns, strengths, "
-                "weaknesses, implications and information gaps. "
-                "Distinguish evidence from interpretation."
+                "Use this structure: Question and criteria; Evidence reviewed; "
+                "Patterns and interpretation; Strengths and weaknesses; Implications; "
+                "Evidence gaps; Conclusion. Clearly separate evidence from interpretation."
             ),
             "Combined": (
                 "Combine detailed explanation with critical analysis. "
                 "Include the background, major findings, comparisons, "
                 "practical applications, limitations and a clear conclusion."
-            )
+            ),
+            "Comparative": (
+                "Compare the relevant options or viewpoints. Use this structure: "
+                "Executive summary; Comparison criteria; Side-by-side comparison table; "
+                "Where each option performs best; Trade-offs; Recommendation; Limitations."
+            ),
+            "Executive Brief": (
+                "Write for a time-poor decision maker. Use this structure: "
+                "Decision required; Recommendation; Why now; Key evidence (3 bullets); "
+                "Risks and mitigations; Next steps; Confidence and caveats. Target 400 words."
+            ),
         }
 
         selected_style = state.get("report_style", report_style)
@@ -432,46 +439,7 @@ Research highlights:
 
 {evidence_note}
 
-Write a polished, evidence-based research document in Markdown. Do not use citations or add a references section.
-
-STRUCTURE AND ALIGNMENT:
-
-- Start with one meaningful H1 title.
-- Use these H2 sections in this exact order:
-  1. `## Executive Answer`
-  2. `## Key Definitions`
-  3. `## Findings`
-  4. `## Analysis`
-  5. `## Workflow`
-  6. `## Conclusion`
-- In `Executive Answer`, answer the question directly in two short paragraphs.
-- In `Key Definitions`, define the most important domain terms as `- **Term:** definition`.
-- In `Findings`, use a compact Markdown table with columns `Finding`, `Evidence`, and `Implication`.
-- Below the table, use bullet points for the most important findings and limitations.
-- In `Analysis`, explain patterns, comparisons, implications, strengths, weaknesses, and information gaps in connected paragraphs.
-- In `Workflow`, include a Mermaid flowchart that summarizes the process or decision path. Use this exact fenced form:
-  ```mermaid
-  flowchart LR
-    A[Question] --> B[Evidence]
-    B --> C[Analysis]
-    C --> D[Conclusion]
-  ```
-  Adapt the labels to the topic while keeping the diagram concise.
-- In `Conclusion`, give a clear final answer, practical recommendation, and one-sentence limitation.
-- Highlight important terms, findings, and decisions in **bold**.
-- Use numbered lists only for actual sequences or steps.
-- Adapt the report length and depth to the selected style.
-- Avoid repetitive content and unnecessary headings.
-- Do not force a fixed numbered report structure.
-- Do not include inline citations, citation numbers or footnotes.
-- Do not generate a References, Sources or Bibliography section.
-- Do not include source URLs in the report.
-- Present the explanation as a clean, self-contained document.
-- Never invent facts or statistics.
-- Clearly explain uncertainty and information gaps.
-
-The result must read like a polished document with clear side headings,
-well-spaced sections, tables, bullets, definitions, and a workflow diagram.
+Write a polished, evidence-based Markdown report with a structure tailored to the selected style above. Start with one meaningful H1 title. Include the five research highlights where they fit naturally. Highlight key decisions and findings in bold. Use tables when they make comparisons or evidence easier to scan. Adapt length and depth to the selected style. Never invent facts or statistics; clearly identify uncertainty and evidence gaps. Do not add inline citations, footnotes, source URLs, or a references section because the application presents retrieved sources separately.
 
 Return clean Markdown text.
 """

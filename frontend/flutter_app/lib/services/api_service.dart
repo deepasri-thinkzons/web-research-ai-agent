@@ -1,7 +1,8 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class HistoryPageData {
   final List<dynamic> items;
@@ -18,6 +19,11 @@ class HistoryPageData {
 }
 
 class ApiService {
+  static Map<String, String> get _authHeaders {
+    final token = Supabase.instance.client.auth.currentSession?.accessToken;
+    return token == null ? {} : {'Authorization': 'Bearer $token'};
+  }
+
   static String get baseUrl {
     if (kIsWeb) {
       return 'https://web-research-ai-agent-api.onrender.com';
@@ -33,7 +39,7 @@ class ApiService {
   }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/research/'),
-      headers: {'Content-Type': 'application/json'},
+      headers: {'Content-Type': 'application/json', ..._authHeaders},
       body: jsonEncode({'query': query, 'report_style': reportStyle}),
     );
 
@@ -50,6 +56,7 @@ class ApiService {
   }) async {
     final response = await http.get(
       Uri.parse('$baseUrl/history/?limit=$limit&offset=$offset'),
+      headers: _authHeaders,
     );
 
     if (response.statusCode != 200) {
@@ -67,5 +74,41 @@ class ApiService {
     }
     throw const FormatException('History response did not contain items.');
   }
-}
 
+  static Future<HistoryPageData> getExplore({
+    int limit = 30,
+    int offset = 0,
+  }) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/history/explore?limit=$limit&offset=$offset'),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Unable to load community research');
+    }
+    final data = jsonDecode(response.body);
+    if (data is Map && data['items'] is List) {
+      final items = (data['items'] as List).cast<dynamic>();
+      return HistoryPageData(
+        items: items,
+        limit: limit,
+        offset: offset,
+        total: items.length,
+      );
+    }
+    throw const FormatException('Explore response did not contain items.');
+  }
+
+  static Future<void> setResearchPublished({
+    required String id,
+    required bool isPublic,
+  }) async {
+    final response = await http.patch(
+      Uri.parse('$baseUrl/history/$id/visibility'),
+      headers: {'Content-Type': 'application/json', ..._authHeaders},
+      body: jsonEncode({'is_public': isPublic}),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Unable to update report sharing: ${response.body}');
+    }
+  }
+}

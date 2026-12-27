@@ -4,7 +4,7 @@ name: Researchly - Flutter Web Deploy
 on:
   push:
     branches:
-      - feature/improved-ui
+      - feature/workflow
   workflow_dispatch:
 
 permissions:
@@ -28,7 +28,7 @@ jobs:
       - name: Checkout Researchly Branch
         uses: actions/checkout@v4
         with:
-          ref: feature/improved-ui
+          ref: feature/workflow
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
