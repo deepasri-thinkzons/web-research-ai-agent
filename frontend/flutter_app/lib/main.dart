@@ -1679,211 +1679,236 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 body: 'When someone publishes a report, it will show up here as a discovery tile.',
               );
             }
-            return LayoutBuilder(
-              builder: (context, box) {
-                final columns = box.maxWidth < 620
-                    ? 1
-                    : box.maxWidth < 980
-                    ? 2
-                    : 3;
-                return Wrap(
-                  spacing: 14,
-                  runSpacing: 14,
-                  children: items.map((raw) {
-                    final item = raw is Map ? raw : const <String, dynamic>{};
-                    final query =
-                        item['query']?.toString() ?? 'Community research';
-                    final report = item['report']?.toString() ?? '';
-                    final highlights = _asList(item['highlights']);
-                    final excerpt = highlights.isNotEmpty
-                        ? highlights.first.toString()
-                        : report
-                              .replaceAll(RegExp(r'[#*`>_]'), '')
-                              .replaceAll(RegExp(r'\s+'), ' ')
-                              .trim();
-                    final style =
-                        item['report_style']?.toString() ?? 'Research';
-                    final date =
-                        item['created_at']?.toString().split('T').first ?? '';
-                    final sources = _asList(item['sources']);
-                    return SizedBox(
-                      width: columns == 1
-                          ? box.maxWidth
-                          : (box.maxWidth - (columns - 1) * 14) / columns,
-                      child: InkWell(
-                        onTap: () => widget.onOpen({
-                          'id': item['id'],
-                          'query': query,
-                          'report_style': style,
-                          'report': report,
-                          'research_highlights': highlights,
-                          'sources': sources,
-                          'is_public': true,
-                          'is_owner': false,
-                        }),
-                        borderRadius: BorderRadius.circular(19),
-                        child: Container(
-                          padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(
-                            color: _white,
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    '${snapshot.data?.total ?? items.length} reports in Explore',
+                    style: const TextStyle(
+                      color: _muted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final columns = box.maxWidth < 620
+                        ? 1
+                        : box.maxWidth < 980
+                        ? 2
+                        : 3;
+                    return Wrap(
+                      spacing: 14,
+                      runSpacing: 14,
+                      children: items.map((raw) {
+                        final item = raw is Map
+                            ? raw
+                            : const <String, dynamic>{};
+                        final query =
+                            item['query']?.toString() ?? 'Community research';
+                        final report = item['report']?.toString() ?? '';
+                        final highlights = _asList(item['highlights']);
+                        final excerpt = highlights.isNotEmpty
+                            ? highlights.first.toString()
+                            : report
+                                  .replaceAll(RegExp(r'[#*`>_]'), '')
+                                  .replaceAll(RegExp(r'\s+'), ' ')
+                                  .trim();
+                        final style =
+                            item['report_style']?.toString() ?? 'Research';
+                        final date =
+                            item['created_at']?.toString().split('T').first ??
+                            '';
+                        final sources = _asList(item['sources']);
+                        return SizedBox(
+                          width: columns == 1
+                              ? box.maxWidth
+                              : (box.maxWidth - (columns - 1) * 14) / columns,
+                          child: InkWell(
+                            onTap: () => widget.onOpen({
+                              'id': item['id'],
+                              'query': query,
+                              'report_style': style,
+                              'report': report,
+                              'research_highlights': highlights,
+                              'sources': sources,
+                              'is_public': true,
+                              'is_owner': false,
+                            }),
                             borderRadius: BorderRadius.circular(19),
-                            border: Border.all(color: _line),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x080E1230),
-                                blurRadius: 15,
-                                offset: Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [_aqua, _purple],
-                                      ),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const Icon(
-                                      Icons.auto_awesome_rounded,
-                                      color: _white,
-                                      size: 17,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 9),
-                                  const Expanded(
-                                    child: Text(
-                                      'COMMUNITY RESEARCH',
-                                      style: TextStyle(
-                                        color: _muted,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: .8,
-                                      ),
-                                    ),
-                                  ),
-                                  const Icon(
-                                    Icons.public_rounded,
-                                    color: _aquaDark,
-                                    size: 17,
+                            child: Container(
+                              padding: const EdgeInsets.all(18),
+                              decoration: BoxDecoration(
+                                color: _white,
+                                borderRadius: BorderRadius.circular(19),
+                                border: Border.all(color: _line),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x080E1230),
+                                    blurRadius: 15,
+                                    offset: Offset(0, 6),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 15),
-                              Text(
-                                query,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: _ink,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 17,
-                                  height: 1.3,
-                                ),
-                              ),
-                              const SizedBox(height: 9),
-                              Text(
-                                excerpt.isEmpty
-                                    ? 'Open this report to read the shared findings.'
-                                    : excerpt,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: _muted,
-                                  fontSize: 12,
-                                  height: 1.55,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              Wrap(
-                                spacing: 7,
-                                runSpacing: 7,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _lavender,
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Text(
-                                      style,
-                                      style: const TextStyle(
-                                        color: _purple,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w800,
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          gradient: const LinearGradient(
+                                            colors: [_aqua, _purple],
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons.auto_awesome_rounded,
+                                          color: _white,
+                                          size: 17,
+                                        ),
                                       ),
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFEAF8F6),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Text(
-                                      '${sources.length} sources',
-                                      style: const TextStyle(
+                                      const SizedBox(width: 9),
+                                      const Expanded(
+                                        child: Text(
+                                          'COMMUNITY RESEARCH',
+                                          style: TextStyle(
+                                            color: _muted,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w900,
+                                            letterSpacing: .8,
+                                          ),
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.public_rounded,
                                         color: _aquaDark,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w800,
+                                        size: 17,
                                       ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 15),
+                                  Text(
+                                    query,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: _ink,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 17,
+                                      height: 1.3,
                                     ),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 14),
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.schedule_rounded,
-                                    size: 13,
-                                    color: _muted,
-                                  ),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(height: 9),
                                   Text(
-                                    date,
+                                    excerpt.isEmpty
+                                        ? 'Open this report to read the shared findings.'
+                                        : excerpt,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: _muted,
-                                      fontSize: 10,
+                                      fontSize: 12,
+                                      height: 1.55,
                                     ),
                                   ),
-                                  const Spacer(),
-                                  const Text(
-                                    'Read report',
-                                    style: TextStyle(
-                                      color: _purple,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 11,
-                                    ),
+                                  const SizedBox(height: 16),
+                                  Wrap(
+                                    spacing: 7,
+                                    runSpacing: 7,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _lavender,
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          style,
+                                          style: const TextStyle(
+                                            color: _purple,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFEAF8F6),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '${sources.length} sources',
+                                          style: const TextStyle(
+                                            color: _aquaDark,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 3),
-                                  const Icon(
-                                    Icons.arrow_forward_rounded,
-                                    size: 13,
-                                    color: _purple,
+                                  const SizedBox(height: 14),
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.schedule_rounded,
+                                        size: 13,
+                                        color: _muted,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        date,
+                                        style: const TextStyle(
+                                          color: _muted,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      const Text(
+                                        'Read report',
+                                        style: TextStyle(
+                                          color: _purple,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      const Icon(
+                                        Icons.arrow_forward_rounded,
+                                        size: 13,
+                                        color: _purple,
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                      }).toList(),
                     );
-                  }).toList(),
-                );
-              },
+                  },
+                ),
+              ],
             );
           },
         ),

@@ -76,7 +76,7 @@ class ApiService {
   }
 
   static Future<HistoryPageData> getExplore({
-    int limit = 30,
+    int limit = 50,
     int offset = 0,
   }) async {
     final response = await http.get(
@@ -92,7 +92,7 @@ class ApiService {
         items: items,
         limit: limit,
         offset: offset,
-        total: items.length,
+        total: (data['total'] as num?)?.toInt() ?? items.length,
       );
     }
     throw const FormatException('Explore response did not contain items.');

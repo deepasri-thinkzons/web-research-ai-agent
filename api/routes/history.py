@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from api.services import get_authenticated_supabase
+from api.services import get_authenticated_supabase, get_supabase_client
 from api.auth import current_user
 
 
@@ -17,19 +17,24 @@ class VisibilityRequest(BaseModel):
 
 @router.get("/explore")
 def get_public_research(
-    limit: int = Query(default=30, ge=1, le=50),
+    limit: int = Query(default=50, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
 ):
     try:
         response = (
             get_supabase_client().table("research_history")
-            .select("id,query,report,report_style,highlights,sources,created_at")
+            .select("id,query,report,report_style,highlights,sources,created_at", count="exact")
             .eq("is_public", True)
             .order("created_at", desc=True)
             .range(offset, offset + limit - 1)
             .execute()
         )
-        return {"items": response.data or [], "limit": limit, "offset": offset}
+        return {
+            "items": response.data or [],
+            "limit": limit,
+            "offset": offset,
+            "total": response.count if response.count is not None else 0,
+        }
     except Exception as error:
         logger.exception("Could not retrieve public research")
         raise HTTPException(status_code=500, detail="Unable to load Explore.") from error
