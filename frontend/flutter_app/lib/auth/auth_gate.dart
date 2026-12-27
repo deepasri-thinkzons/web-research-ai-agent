@@ -143,11 +143,11 @@ class _PublicEntryPageState extends State<PublicEntryPage> {
                                   ),
                                 ),
                                 const SizedBox(height: 20),
-                                const Text(
+                                Text(
                                   'From a big\nquestion to a\nclear answer.',
                                   style: TextStyle(
                                     color: _authInk,
-                                    fontSize: 56,
+                                    fontSize: narrow ? 42 : 56,
                                     height: 1.02,
                                     fontWeight: FontWeight.w900,
                                     letterSpacing: -2.4,
@@ -193,101 +193,316 @@ class _PublicEntryPageState extends State<PublicEntryPage> {
                               ],
                             );
                             final preview = Container(
-                              width: narrow ? double.infinity : 390,
-                              padding: const EdgeInsets.all(24),
+                              width: narrow ? double.infinity : 410,
+                              padding: const EdgeInsets.all(23),
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(26),
+                                borderRadius: BorderRadius.circular(28),
                                 gradient: const LinearGradient(
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                   colors: [
-                                    Color(0xFF241E4B),
-                                    Color(0xFF513A91),
-                                    Color(0xFF13878B),
+                                    Color(0xFF1B193C),
+                                    Color(0xFF37276F),
+                                    Color(0xFF087C83),
                                   ],
                                 ),
                                 boxShadow: const [
                                   BoxShadow(
-                                    color: Color(0x267656E8),
-                                    blurRadius: 36,
-                                    offset: Offset(0, 18),
+                                    color: Color(0x357656E8),
+                                    blurRadius: 44,
+                                    offset: Offset(0, 22),
                                   ),
                                 ],
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Row(
+                                  Row(
                                     children: [
-                                      Icon(
-                                        Icons.auto_awesome_rounded,
-                                        color: Color(0xFF80F0E1),
-                                        size: 18,
+                                      Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(
+                                            alpha: .12,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            11,
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons.auto_awesome_rounded,
+                                          color: Color(0xFF80F0E1),
+                                          size: 18,
+                                        ),
                                       ),
-                                      SizedBox(width: 8),
-                                      Text(
-                                        'RESEARCH SNAPSHOT',
-                                        style: TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 1.2,
+                                      const SizedBox(width: 10),
+                                      const Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'RESEARCHLY STUDIO',
+                                              style: TextStyle(
+                                                color: Colors.white70,
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: 1.3,
+                                              ),
+                                            ),
+                                            SizedBox(height: 3),
+                                            Text(
+                                              'A clearer view of the topic',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF80F0E1)
+                                              .withValues(alpha: .13),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                        ),
+                                        child: const Text(
+                                          'READY',
+                                          style: TextStyle(
+                                            color: Color(0xFF80F0E1),
+                                            fontSize: 8,
+                                            fontWeight: FontWeight.w900,
+                                            letterSpacing: .8,
+                                          ),
                                         ),
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 28),
-                                  const Text(
-                                    'Your question,\nanswered with evidence.',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 24,
-                                      height: 1.2,
-                                      fontWeight: FontWeight.w800,
+                                  const SizedBox(height: 22),
+                                  Container(
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: .08,
+                                      ),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: .12,
+                                        ),
+                                      ),
+                                      borderRadius: BorderRadius.circular(18),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'RESEARCH QUESTION',
+                                          style: TextStyle(
+                                            color: Color(0xFFBEB6ED),
+                                            fontSize: 8,
+                                            fontWeight: FontWeight.w900,
+                                            letterSpacing: 1.1,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        const Text(
+                                          'How is clean energy reshaping modern cities?',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 14,
+                                            height: 1.4,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 13),
+                                        Row(
+                                          children: [
+                                            for (final label in [
+                                              'Detailed',
+                                              'Evidence-led',
+                                            ])
+                                              Container(
+                                                margin: const EdgeInsets.only(
+                                                  right: 7,
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 9,
+                                                      vertical: 5,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white
+                                                      .withValues(alpha: .1),
+                                                  borderRadius:
+                                                      BorderRadius.circular(20),
+                                                ),
+                                                child: Text(
+                                                  label,
+                                                  style: const TextStyle(
+                                                    color: Colors.white70,
+                                                    fontSize: 8,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  const SizedBox(height: 20),
-                                  for (final item in [
-                                    ('01', 'Relevant web sources'),
-                                    ('02', 'Five focused findings'),
-                                    ('03', 'A report made for you'),
-                                  ])
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 13,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Text(
-                                            item.$1,
-                                            style: const TextStyle(
-                                              color: Color(0xFF80F0E1),
-                                              fontWeight: FontWeight.w900,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Text(
-                                            item.$2,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                  const SizedBox(height: 14),
+                                  Container(
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF9F8FF),
+                                      borderRadius: BorderRadius.circular(18),
                                     ),
-                                  const SizedBox(height: 10),
-                                  Container(height: 1, color: Colors.white24),
-                                  const SizedBox(height: 15),
-                                  const Text(
-                                    'SEARCH  →  REVIEW  →  SYNTHESIZE  →  REPORT',
-                                    style: TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: .8,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            const Icon(
+                                              Icons.insights_rounded,
+                                              color: _authPurple,
+                                              size: 16,
+                                            ),
+                                            const SizedBox(width: 7),
+                                            const Expanded(
+                                              child: Text(
+                                                'KEY FINDING',
+                                                style: TextStyle(
+                                                  color: _authPurple,
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.w900,
+                                                  letterSpacing: .9,
+                                                ),
+                                              ),
+                                            ),
+                                            Container(
+                                              width: 7,
+                                              height: 7,
+                                              decoration: const BoxDecoration(
+                                                color: Color(0xFF37B99C),
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 10),
+                                        const Text(
+                                          'Local clean power is making urban energy systems more resilient.',
+                                          style: TextStyle(
+                                            color: _authInk,
+                                            fontSize: 12,
+                                            height: 1.45,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Row(
+                                          children: [
+                                            for (final width in [
+                                              0.92,
+                                              0.73,
+                                              0.84,
+                                              0.55,
+                                            ])
+                                              Expanded(
+                                                child: Container(
+                                                  height: 5,
+                                                  margin: const EdgeInsets.only(
+                                                    right: 5,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(
+                                                      0xFFDDD8F4,
+                                                    ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          9,
+                                                        ),
+                                                  ),
+                                                  child: Align(
+                                                    alignment:
+                                                        Alignment.centerLeft,
+                                                    child: FractionallySizedBox(
+                                                      widthFactor: width,
+                                                      child: Container(
+                                                        decoration: BoxDecoration(
+                                                          gradient:
+                                                              const LinearGradient(
+                                                                colors: [
+                                                                  _authPurple,
+                                                                  Color(
+                                                                    0xFF16B8AF,
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                9,
+                                                              ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 12),
+                                        const Row(
+                                          children: [
+                                            Icon(
+                                              Icons.link_rounded,
+                                              size: 12,
+                                              color: Color(0xFF848099),
+                                            ),
+                                            SizedBox(width: 4),
+                                            Text(
+                                              'Evidence connected to 5 web sources',
+                                              style: TextStyle(
+                                                color: Color(0xFF77758F),
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
                                     ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  const Row(
+                                    children: [
+                                      Icon(
+                                        Icons.verified_rounded,
+                                        color: Color(0xFF80F0E1),
+                                        size: 14,
+                                      ),
+                                      SizedBox(width: 6),
+                                      Text(
+                                        'SEARCH  ·  REVIEW  ·  SYNTHESIZE  ·  REPORT',
+                                        style: TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 8,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: .7,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -406,13 +621,217 @@ class _PublicEntryPageState extends State<PublicEntryPage> {
                             );
                           },
                         ),
-                        const SizedBox(height: 28),
-                        Center(
-                          child: TextButton.icon(
-                            onPressed: () => setState(() => signingIn = true),
-                            icon: const Icon(Icons.login_rounded),
-                            label: const Text(
-                              'Ready to start? Continue with Google',
+                        const SizedBox(height: 70),
+                        const Center(
+                          child: Text(
+                            'A simple path from curiosity to clarity',
+                            style: TextStyle(
+                              color: _authInk,
+                              fontSize: 25,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -.7,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 9),
+                        const Center(
+                          child: Text(
+                            'Each step adds context, so your final report has a clear foundation.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Color(0xFF77758F),
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 25),
+                        LayoutBuilder(
+                          builder: (context, box) {
+                            final steps = [
+                              (
+                                Icons.travel_explore_rounded,
+                                '01',
+                                'Explore',
+                                'Search the web for useful, current information.',
+                              ),
+                              (
+                                Icons.fact_check_rounded,
+                                '02',
+                                'Review',
+                                'Check that evidence is relevant to your question.',
+                              ),
+                              (
+                                Icons.auto_awesome_rounded,
+                                '03',
+                                'Synthesize',
+                                'Connect key findings into a coherent explanation.',
+                              ),
+                              (
+                                Icons.article_rounded,
+                                '04',
+                                'Share your report',
+                                'Choose a format and keep it in your research library.',
+                              ),
+                            ];
+                            final columns = box.maxWidth < 600 ? 1 : 4;
+                            return Wrap(
+                              spacing: 12,
+                              runSpacing: 12,
+                              children: steps
+                                  .map(
+                                    (step) => SizedBox(
+                                      width: columns == 1
+                                          ? box.maxWidth
+                                          : (box.maxWidth - 36) / 4,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(18),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(
+                                            alpha: .75,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            18,
+                                          ),
+                                          border: Border.all(
+                                            color: const Color(0xFFE6E3F3),
+                                          ),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Icon(
+                                                  step.$1,
+                                                  color: _authPurple,
+                                                  size: 18,
+                                                ),
+                                                const Spacer(),
+                                                Text(
+                                                  step.$2,
+                                                  style: const TextStyle(
+                                                    color: Color(0xFFAAA5C0),
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w900,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 17),
+                                            Text(
+                                              step.$3,
+                                              style: const TextStyle(
+                                                color: _authInk,
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 14,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 7),
+                                            Text(
+                                              step.$4,
+                                              style: const TextStyle(
+                                                color: Color(0xFF77758F),
+                                                fontSize: 11,
+                                                height: 1.5,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 30),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 28,
+                            vertical: 26,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(22),
+                            gradient: const LinearGradient(
+                              colors: [
+                                Color(0xFF201A46),
+                                Color(0xFF49358D),
+                                Color(0xFF087F86),
+                              ],
+                            ),
+                          ),
+                          child: LayoutBuilder(
+                            builder: (context, box) {
+                              final compact = box.maxWidth < 560;
+                              final text = const Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Your next good question starts here.',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  SizedBox(height: 6),
+                                  Text(
+                                    'Build a research habit that turns curiosity into useful work.',
+                                    style: TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12,
+                                      height: 1.5,
+                                    ),
+                                  ),
+                                ],
+                              );
+                              final button = FilledButton.icon(
+                                onPressed: () =>
+                                    setState(() => signingIn = true),
+                                icon: const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text('Start researching'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: _authPurple,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 17,
+                                    vertical: 14,
+                                  ),
+                                ),
+                              );
+                              return compact
+                                  ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        text,
+                                        const SizedBox(height: 18),
+                                        button,
+                                      ],
+                                    )
+                                  : Row(
+                                      children: [
+                                        Expanded(child: text),
+                                        const SizedBox(width: 16),
+                                        button,
+                                      ],
+                                    );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        const Center(
+                          child: Text(
+                            'Researchly  ·  A calmer way to do your research',
+                            style: TextStyle(
+                              color: Color(0xFF9895A9),
+                              fontSize: 10,
+                              letterSpacing: .3,
                             ),
                           ),
                         ),
